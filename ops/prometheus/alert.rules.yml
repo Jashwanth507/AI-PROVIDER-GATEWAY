@@ -1,0 +1,54 @@
+groups:
+  - name: gateway
+    rules:
+      - alert: GatewayDown
+        expr: up{job="gateway"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Gateway target is down"
+      - alert: GatewayDatabaseUnavailable
+        expr: gateway_db_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Gateway cannot reach its database"
+      - alert: ReconciliationBacklogHigh
+        expr: gateway_reconciliation_required_requests > 100
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Reconciliation backlog above threshold"
+      - alert: CircuitBreakerOpen
+        expr: gateway_circuit_open == 1
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Provider circuit breaker open"
+      - alert: RateLimitStoreDown
+        expr: gateway_rate_limit_store_up{backend="redis"} == 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Distributed rate-limit store unreachable"
+      - alert: DatabasePoolExhaustionRisk
+        expr: gateway_db_pool_checked_out >= gateway_db_pool_size
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Database connection pool fully checked out"
+      - alert: HighErrorRate
+        expr: |
+          sum(rate(gateway_requests_total{outcome="failed"}[5m]))
+          / clamp_min(sum(rate(gateway_requests_total{outcome="total"}[5m])), 0.001) > 0.25
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Gateway error rate above 25% over 5m"

@@ -1,0 +1,4 @@
+-r requirements.txt
+pytest==9.2.0
+openai==3.69.0
+anthropic==2.20.0

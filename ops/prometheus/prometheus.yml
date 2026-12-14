@@ -1,0 +1,18 @@
+# Prometheus scrape configuration for the AI Provider Gateway.
+# Copy to the monitoring host (adjust target/auth file paths). The
+# credentials file must contain only the METRICS_TOKEN value, owned by
+# the prometheus user with 0600 permissions — never commit it to git.
+global:
+  scrape_interval: 15s
+  scrape_timeout: 10s
+
+scrape_configs:
+  - job_name: gateway
+    metrics_path: /metrics
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/secrets/metrics_token
+    static_configs:
+      - targets: ["app:8000"]
+        labels:
+          service: ai-provider-gateway
