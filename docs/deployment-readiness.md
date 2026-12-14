@@ -114,6 +114,18 @@ restore-to-new-project remain operator actions with exact steps in
 `docs/supabase-staging-completion-report.md`. Production untouched
 (revision still `d1777fae1e0b`).
 
+## Three external services update (2026-12-15)
+
+Local staging verification with real Redis 8.12.2 (ACL user, two uvicorn
+workers) passed 19/19 checks: shared rate-limit counters across workers
+(5 allowed → 429x2), `Retry-After`, `gateway_rate_limit_store_up{backend="redis"} 1`,
+wrong-password/unauthenticated rejection, ACL command denial, outage
+policy (gateway open / auth closed), restart recovery, alert delivery with
+bounded retry + recovery to a **local** receiver, and Razorpay
+unconfigured webhook fail-closed (503). Still external: Razorpay
+Test-Mode sandbox (no merchant keys), real alert destination URL,
+production/managed Redis. See `docs/three-services-completion-report.md`.
+
 ## Notes
 
 - Items above are **deployment/operations** concerns; they do not reopen
