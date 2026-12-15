@@ -117,13 +117,16 @@ npm run e2e
 Deployment guide: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) ·
 Evaluator walkthrough: [EVALUATION_GUIDE.md](EVALUATION_GUIDE.md)
 
-## Live deployment
+## Live demo
 
-| Service | URL |
-|---|---|
-| Frontend | _pending (Vercel)_ |
-| API | **https://ai-provider-gateway-1.onrender.com** (Render, live) |
-| API docs (Swagger) | https://ai-provider-gateway-1.onrender.com/docs |
+| Service | URL | Status |
+|---|---|---|
+| Frontend | _pending (Vercel)_ | not deployed yet |
+| API | https://ai-provider-gateway-1.onrender.com | live |
+| API docs (Swagger) | https://ai-provider-gateway-1.onrender.com/docs | live |
+
+The Render API runs on the free tier: the first request after idling can take
+~50 seconds (cold start) while the instance spins up; subsequent requests are fast.
 
 ## Documentation
 
