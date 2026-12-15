@@ -7,6 +7,8 @@ import { LoginPage } from "@/pages/LoginPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
 import { AdminDashboardPage } from "@/pages/admin/AdminDashboardPage";
+import { ApiKeysPage } from "@/pages/user/ApiKeysPage";
+import { ModelsPage } from "@/pages/user/ModelsPage";
 import { UserDashboardPage } from "@/pages/user/UserDashboardPage";
 
 export default function App() {
@@ -17,8 +19,8 @@ export default function App() {
       <Route element={<ProtectedRoute />}>
         <Route element={<UserLayout />}>
           <Route index element={<UserDashboardPage />} />
-          <Route path="keys" element={<PlaceholderPage title="API Keys" milestone="M2" />} />
-          <Route path="models" element={<PlaceholderPage title="Models" milestone="M2" />} />
+          <Route path="keys" element={<ApiKeysPage />} />
+          <Route path="models" element={<ModelsPage />} />
           <Route path="playground" element={<PlaceholderPage title="Playground" milestone="M3" />} />
           <Route path="billing" element={<PlaceholderPage title="Billing" milestone="M4" />} />
           <Route path="usage" element={<PlaceholderPage title="Usage" milestone="M4" />} />
