@@ -96,7 +96,7 @@ def create_app() -> FastAPI:
         # Wildcard origins and credentials are incompatible per the CORS spec.
         allow_credentials=not allow_all_origins,
         allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
+        allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "x-api-key"],
     )
     # Outermost: security headers land on every response incl. errors/429s.
     app.add_middleware(SecurityHeadersMiddleware)
