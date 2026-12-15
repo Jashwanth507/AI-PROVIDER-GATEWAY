@@ -37,6 +37,7 @@ const base: AuthContextValue = {
   isAdmin: false,
   login: vi.fn(),
   logout: vi.fn(),
+  refreshUser: vi.fn(),
 };
 
 describe("ProtectedRoute", () => {

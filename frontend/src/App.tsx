@@ -6,22 +6,29 @@ import { AdminLayout } from "@/layouts/AdminLayout";
 import { UserLayout } from "@/layouts/UserLayout";
 import { LoginPage } from "@/pages/LoginPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
-import { PlaceholderPage } from "@/pages/PlaceholderPage";
-import { AdminDashboardPage } from "@/pages/admin/AdminDashboardPage";
 import { AdminAnalyticsPage } from "@/pages/admin/AdminAnalyticsPage";
+import { AdminAuditLogsPage } from "@/pages/admin/AdminAuditLogsPage";
+import { AdminDashboardPage } from "@/pages/admin/AdminDashboardPage";
 import { AdminModelsPricingPage } from "@/pages/admin/AdminModelsPricingPage";
 import { AdminOperationsPage } from "@/pages/admin/AdminOperationsPage";
 import { AdminPaymentsPage } from "@/pages/admin/AdminPaymentsPage";
 import { AdminProvidersPage } from "@/pages/admin/AdminProvidersPage";
 import { AdminReconciliationPage } from "@/pages/admin/AdminReconciliationPage";
+import { AdminRoutingPage } from "@/pages/admin/AdminRoutingPage";
+import { AdminTenantsPage } from "@/pages/admin/AdminTenantsPage";
+import { AdminUsersPage } from "@/pages/admin/AdminUsersPage";
 import { AdminWalletsPage } from "@/pages/admin/AdminWalletsPage";
+import { AdminWebhooksPage } from "@/pages/admin/AdminWebhooksPage";
 import { ApiKeysPage } from "@/pages/user/ApiKeysPage";
 import { BillingPage } from "@/pages/user/BillingPage";
+import { DocsPage } from "@/pages/user/DocsPage";
 import { ModelsPage } from "@/pages/user/ModelsPage";
 import { PlaygroundPage } from "@/pages/user/PlaygroundPage";
 import { RequestDetailPage } from "@/pages/user/RequestDetailPage";
+import { SettingsPage } from "@/pages/user/SettingsPage";
 import { UsagePage } from "@/pages/user/UsagePage";
 import { UserDashboardPage } from "@/pages/user/UserDashboardPage";
+import { UserWebhooksPage } from "@/pages/user/UserWebhooksPage";
 
 function gated(element: React.ReactNode) {
   return <ApiKeyGate>{element}</ApiKeyGate>;
@@ -41,8 +48,9 @@ export default function App() {
           <Route path="billing" element={gated(<BillingPage />)} />
           <Route path="usage" element={gated(<UsagePage />)} />
           <Route path="requests/:requestId" element={gated(<RequestDetailPage />)} />
-          <Route path="webhooks" element={<PlaceholderPage title="Webhooks" milestone="M5" />} />
-          <Route path="settings" element={<PlaceholderPage title="Settings" milestone="M5" />} />
+          <Route path="webhooks" element={<UserWebhooksPage />} />
+          <Route path="settings" element={<SettingsPage />} />
+          <Route path="docs" element={<DocsPage />} />
         </Route>
       </Route>
 
@@ -56,23 +64,11 @@ export default function App() {
           <Route path="payments" element={<AdminPaymentsPage />} />
           <Route path="reconciliation" element={<AdminReconciliationPage />} />
           <Route path="operations" element={<AdminOperationsPage />} />
-          <Route path="webhooks" element={<PlaceholderPage title="Webhooks" milestone="M5" />} />
-          <Route
-            path="users"
-            element={<PlaceholderPage title="Users" milestone="M5" requiresApi description="There is no admin users API yet (see docs/frontend-api-contract.md §6)." />}
-          />
-          <Route
-            path="tenants"
-            element={<PlaceholderPage title="Tenants" milestone="M5" requiresApi description="There is no admin tenants API yet (see docs/frontend-api-contract.md §6)." />}
-          />
-          <Route
-            path="routing"
-            element={<PlaceholderPage title="Routing Rules" milestone="M5" requiresApi description="Routing rules are database-administered; there is no admin API yet." />}
-          />
-          <Route
-            path="audit"
-            element={<PlaceholderPage title="Audit Logs" milestone="M5" requiresApi description="There is no audit-log API yet; reconciliation actions are visible in request metadata." />}
-          />
+          <Route path="webhooks" element={<AdminWebhooksPage />} />
+          <Route path="users" element={<AdminUsersPage />} />
+          <Route path="tenants" element={<AdminTenantsPage />} />
+          <Route path="routing" element={<AdminRoutingPage />} />
+          <Route path="audit" element={<AdminAuditLogsPage />} />
         </Route>
       </Route>
 

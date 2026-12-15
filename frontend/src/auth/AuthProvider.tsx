@@ -75,6 +75,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [clear]);
 
+  const refreshUser = useCallback(async () => {
+    const me = await apiRequest<UserResponse>("/auth/me");
+    setUser(toAuthUser(me));
+  }, []);
+
   const value = useMemo(
     () => ({
       status,
@@ -82,8 +87,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAdmin: user?.role === "SUPER_ADMIN",
       login,
       logout: clear,
+      refreshUser,
     }),
-    [status, user, login, clear],
+    [status, user, login, clear, refreshUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

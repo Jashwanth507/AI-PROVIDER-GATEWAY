@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  BookOpen,
   Boxes,
   KeyRound,
   LayoutDashboard,
@@ -20,6 +21,7 @@ const items: NavItem[] = [
   { label: "Billing", to: "/billing", icon: Wallet },
   { label: "Usage", to: "/usage", icon: BarChart3 },
   { label: "Webhooks", to: "/webhooks", icon: Webhook },
+  { label: "Docs", to: "/docs", icon: BookOpen },
   { label: "Settings", to: "/settings", icon: Settings },
 ];
 
