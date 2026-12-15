@@ -17,6 +17,7 @@ out/
 .env.*
 !.env.example
 !.env.staging.example
+.dev-seed.json
 *.pem
 *.key
 
