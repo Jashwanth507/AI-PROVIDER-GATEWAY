@@ -1,10 +1,12 @@
 from decimal import Decimal
 from functools import lru_cache
+import os
 from pathlib import Path
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
+from sqlalchemy.engine import make_url
 
 # backend/ directory: app/core/config.py -> app/core -> app -> backend
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -162,9 +164,17 @@ class Settings(BaseSettings):
     def database_url(self) -> URL | None:
         """PostgreSQL connection URL, or None until credentials are complete.
 
-        Returns None while DB_PASSWORD is empty so the application never tries
-        to connect with incomplete credentials.
+        A full ``DATABASE_URL`` in the process environment (hosting platforms)
+        takes precedence and may carry the Supabase pooler host plus
+        ``?sslmode=require``. Otherwise the URL is assembled from DB_* parts,
+        and stays None while DB_PASSWORD is empty.
         """
+        override = os.getenv("DATABASE_URL", "").strip()
+        if override:
+            try:
+                return make_url(override)
+            except Exception:
+                return None
         if not (self.db_host and self.db_user and self.db_password):
             return None
 
@@ -212,7 +222,8 @@ def validate_startup_config(cfg: Settings) -> list[tuple[str, str]]:
         )
     if not cfg.tb_api_key.get_secret_value():
         problems.append(
-            ("warning", "TB_API_KEY is not configured; the unified gateway endpoint will fail")
+            ("error" if production else "warning",
+             "TB_API_KEY is not configured; the unified gateway endpoint will fail")
         )
     if cfg.log_format.strip().lower() not in ("text", "json"):
         problems.append(

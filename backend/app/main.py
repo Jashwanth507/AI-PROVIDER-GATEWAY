@@ -51,6 +51,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
             "JWT_SECRET must be at least 32 characters",
             "Database is not configured",
             "CORS_ORIGINS contains '*' in production",
+            "TB_API_KEY is not configured",
         )
         critical = [
             message

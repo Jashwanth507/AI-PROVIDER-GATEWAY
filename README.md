@@ -132,6 +132,17 @@ backend on `:8000` with a disposable database (`alembic upgrade head` +
 `RATE_LIMIT_AUTH_PER_MINUTE=1000` (many logins per minute). Results are
 summarized in `docs/INTEGRATION_REPORT.md`.
 
+## Live deployment
+
+| Service | URL |
+|---|---|
+| Frontend | _pending (Vercel)_ |
+| API | _pending (Render)_ |
+| API docs (Swagger) | _pending (`<API_URL>/docs`)_ |
+
+Deployment guide: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) ·
+Evaluator walkthrough: [EVALUATION_GUIDE.md](EVALUATION_GUIDE.md)
+
 ## Documentation
 
 - `docs/SPEC.md` — buildathon problem statement and requirement status

@@ -68,3 +68,17 @@ def test_db_health_endpoint_unavailable(
 
     assert response.status_code == 503
     assert response.json() == {"status": "unavailable", "database": "unreachable"}
+
+def test_database_url_env_override(monkeypatch) -> None:
+    """A full DATABASE_URL (hosting platforms) takes precedence over DB_*."""
+    monkeypatch.setenv(
+        "DATABASE_URL",
+        "postgresql+psycopg://user:pass@pooler.example.com:6543/postgres?sslmode=require",
+    )
+    from app.core.config import settings
+
+    url = settings.database_url
+    assert url is not None
+    assert url.host == "pooler.example.com"
+    assert url.port == 6543
+    assert url.query.get("sslmode") == "require"

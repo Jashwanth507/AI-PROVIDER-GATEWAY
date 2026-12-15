@@ -186,7 +186,13 @@ async def sync_top_billing_catalogue(
                     **({"owned_by": item.owned_by} if item.owned_by else {}),
                     **(
                         {"pricing": pricing}
-                        if (pricing := (item.model_extra or {}).get("pricing"))
+                        if (
+                            pricing := (
+                                (getattr(item, "model_extra", None) or {}).get(
+                                    "pricing"
+                                )
+                            )
+                        )
                         else {}
                     ),
                 }

@@ -1,0 +1,68 @@
+# Render Blueprint for the AI Provider Gateway backend (Docker).
+# Values are NOT stored here: every secret uses `sync: false`, so Render asks
+# for it in the dashboard. Never commit real values.
+services:
+  - type: web
+    name: ai-provider-gateway
+    runtime: docker
+    plan: starter
+    region: singapore
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health/ready
+    # Migrations run at boot; 2 workers match the in-memory/db pool sizing.
+    # (With REDIS_URL set, rate limits are shared across workers.)
+    dockerCommand: >-
+      alembic upgrade head &&
+      uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 2
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: ENV
+        value: production
+      - key: LOG_FORMAT
+        value: json
+      # Supabase pooler (transaction/session) with TLS. Either set this single
+      # URL (takes precedence) or the DB_* parts below.
+      - key: DATABASE_URL
+        sync: false
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        sync: false
+      - key: DB_NAME
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_SSLMODE
+        value: require
+      # Upstash / managed Redis (shared rate limiting).
+      - key: REDIS_URL
+        sync: false
+      # Top Billing provider.
+      - key: TB_API_KEY
+        sync: false
+      - key: TB_BASE_URL
+        value: https://api.topbilling.in/v1
+      # Gateway secrets.
+      - key: JWT_SECRET
+        sync: false
+      # Reserved for provider-key encryption (provider management phase).
+      - key: PROVIDER_SECRET_KEY
+        sync: false
+      # Google OAuth (public client id).
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      # Comma separated frontend origins (no wildcard in production).
+      - key: CORS_ORIGINS
+        sync: false
+      - key: SIGNUP_CREDIT
+        sync: false
+      - key: PRICING_MARKUP
+        sync: false
+      - key: REFRESH_COOKIE_SECURE
+        value: "true"
+      - key: SECURITY_HSTS_ENABLED
+        value: "true"
