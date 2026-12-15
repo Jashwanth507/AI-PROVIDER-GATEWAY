@@ -10,7 +10,7 @@ import { resolve } from "node:path";
  */
 test.describe.configure({ mode: "serial" });
 
-const API_URL = process.env.E2E_API_URL ?? "http://127.0.0.1:8010";
+const API_URL = process.env.E2E_API_URL ?? "http://127.0.0.1:8000";
 const ADMIN = { email: "admin@example.com", password: "DevPassword123!" };
 
 function devApiKey(): string {
@@ -65,6 +65,7 @@ test("playground request is served by the newly preferred provider", async ({ pa
   await page.goto("/playground");
   await page.getByLabel("API key").fill(devApiKey());
   await page.getByRole("button", { name: "Use key for this session" }).click();
+  await page.getByLabel("Model").selectOption("mock-chat-model");
 
   await expect(page.getByRole("button", { name: "Send request" })).toBeEnabled();
   // Mock adapter has no real streaming; leave the streaming toggle off.

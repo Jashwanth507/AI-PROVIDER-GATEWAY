@@ -11,6 +11,7 @@ import {
   Zap,
 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 
 import { API_BASE_URL, apiRequest, generateRequestId } from "@/api/client";
@@ -36,7 +37,8 @@ type SnippetLanguage = "curl" | "python" | "js";
 interface RequestDetail {
   usage?: { input_tokens?: number; output_tokens?: number; total_tokens?: number } | null;
   request?: {
-    developer_charge?: { amount?: string; currency?: string } | null;
+    developer_charge?: string | null;
+    currency?: string | null;
     billing_status?: string | null;
     status_code?: number | null;
   } | null;
@@ -119,6 +121,7 @@ export function PlaygroundPage() {
   const [output, setOutput] = useState("");
   const [rawJson, setRawJson] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [needsTopup, setNeedsTopup] = useState(false);
   const [warning, setWarning] = useState<string | null>(null);
   const [requestId, setRequestId] = useState<string | null>(null);
   const [ttftMs, setTtftMs] = useState<number | null>(null);
@@ -154,6 +157,7 @@ export function PlaygroundPage() {
 
   const run = async () => {
     setError(null);
+    setNeedsTopup(false);
     setWarning(null);
     setOutput("");
     setRawJson("");
@@ -206,6 +210,7 @@ export function PlaygroundPage() {
         } catch {
           if (text) message = text.slice(0, 300);
         }
+        if (response.status === 402) setNeedsTopup(true);
         throw new Error(message);
       }
 
@@ -263,6 +268,7 @@ export function PlaygroundPage() {
   };
 
   const charge = detail?.request?.developer_charge;
+  const chargeCurrency = detail?.request?.currency ?? "INR";
 
   return (
     <div className="space-y-6">
@@ -432,8 +438,8 @@ export function PlaygroundPage() {
                 {usage?.totalTokens !== undefined && (
                   <Badge variant="secondary">{formatCount(usage.totalTokens)} tokens</Badge>
                 )}
-                {charge?.amount && (
-                  <Badge variant="success">cost {formatMoney(charge.amount, charge.currency ?? "INR")}</Badge>
+                {charge && (
+                  <Badge variant="success">cost {formatMoney(charge, chargeCurrency)}</Badge>
                 )}
                 {detail?.request?.billing_status && (
                   <Badge variant="outline">billing {detail.request.billing_status}</Badge>
@@ -447,6 +453,11 @@ export function PlaygroundPage() {
                   <div>
                     <p className="font-medium">Request failed</p>
                     <p className="break-words text-xs">{error}</p>
+                    {needsTopup && (
+                      <Link to="/billing" className="mt-1 inline-block text-xs font-medium underline underline-offset-4">
+                        Top up wallet
+                      </Link>
+                    )}
                     {requestId && <p className="mt-1 font-mono text-[11px]">request {requestId}</p>}
                   </div>
                 </div>
@@ -457,7 +468,7 @@ export function PlaygroundPage() {
                   <p className="text-xs">{warning}</p>
                 </div>
               )}
-              <div className="min-h-56 whitespace-pre-wrap break-words rounded-md border bg-muted/30 p-3 text-sm" aria-live="polite">
+              <div data-testid="playground-output" className="min-h-56 whitespace-pre-wrap break-words rounded-md border bg-muted/30 p-3 text-sm" aria-live="polite">
                 {output || (
                   <span className="text-muted-foreground">
                     {running ? "Waiting for the first token…" : "Run a request to see the response."}

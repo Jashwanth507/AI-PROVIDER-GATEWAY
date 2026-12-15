@@ -2,8 +2,7 @@ import { AlertCircle, CreditCard, Plus, RefreshCw, Wallet as WalletIcon } from "
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
-import { mapApiError } from "@/api/errors";
-import { useCreateTopup, useTopups } from "@/hooks/use-topups";
+import { ApiError, mapApiError } from "@/api/errors";import { useCreateTopup, useTopups } from "@/hooks/use-topups";
 import { useReservations, useTransactions } from "@/hooks/use-transactions";
 import { useWallet } from "@/hooks/use-wallet";
 import { formatMoney } from "@/lib/money";
@@ -41,6 +40,7 @@ export function BillingPage() {
   const ledger = useTransactions(100, ledgerOffset);
   const reservations = useReservations(PAGE_SIZE, 0);
   const [amount, setAmount] = useState("100");
+  const [paymentsUnconfigured, setPaymentsUnconfigured] = useState(false);
 
   const currency = wallet.data?.currency ?? "INR";
 
@@ -80,6 +80,13 @@ export function BillingPage() {
       if (!opened) toast.error("Could not load Razorpay checkout (network blocked?)");
     } catch (error) {
       const mapped = mapApiError(error);
+      if (error instanceof ApiError && error.status === 503) {
+        setPaymentsUnconfigured(true);
+        toast.info("Payments not configured", {
+          description: "Razorpay keys are missing on the server; top-ups are unavailable.",
+        });
+        return;
+      }
       toast.error(mapped.title, {
         description: mapped.requestId ? `${mapped.message} (request ${mapped.requestId})` : mapped.message,
       });
@@ -150,6 +157,11 @@ export function BillingPage() {
           <Button onClick={startTopup} disabled={createTopup.isPending}>
             <CreditCard className="h-4 w-4" /> {createTopup.isPending ? "Creating order…" : "Pay with Razorpay"}
           </Button>
+          {paymentsUnconfigured && (
+            <p className="text-xs text-muted-foreground sm:max-w-xs">
+              Payments not configured: the server has no Razorpay keys yet, so top-ups are unavailable.
+            </p>
+          )}
         </CardContent>
       </Card>
 

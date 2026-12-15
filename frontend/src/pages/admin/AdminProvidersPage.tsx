@@ -2,7 +2,7 @@ import { AlertCircle, RefreshCw, Server } from "lucide-react";
 import { toast } from "sonner";
 
 import { mapApiError } from "@/api/errors";
-import { useAdminProviders, useSyncProviders } from "@/hooks/admin";
+import { useAdminProviders, useSyncProviders, useUpdateProvider } from "@/hooks/admin";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,6 +11,17 @@ import { Skeleton } from "@/components/ui/skeleton";
 export function AdminProvidersPage() {
   const providers = useAdminProviders();
   const sync = useSyncProviders();
+  const updateProvider = useUpdateProvider();
+
+  const toggleProvider = async (providerId: string, status: "active" | "disabled") => {
+    try {
+      await updateProvider.mutateAsync({ providerId, status });
+      toast.success(status === "disabled" ? "Provider disabled" : "Provider enabled");
+    } catch (error) {
+      const mapped = mapApiError(error);
+      toast.error(mapped.title, { description: mapped.message });
+    }
+  };
 
   const onSync = async () => {
     try {
@@ -68,7 +79,8 @@ export function AdminProvidersPage() {
                     <th className="py-2 pr-4 font-medium">Status</th>
                     <th className="py-2 pr-4 font-medium">Priority</th>
                     <th className="py-2 pr-4 font-medium">Mock</th>
-                    <th className="py-2 font-medium">Last synced</th>
+                    <th className="py-2 pr-4 font-medium">Last synced</th>
+                    <th className="py-2" />
                   </tr>
                 </thead>
                 <tbody>
@@ -81,8 +93,18 @@ export function AdminProvidersPage() {
                       </td>
                       <td className="py-2 pr-4 tabular-nums">{provider.priority}</td>
                       <td className="py-2 pr-4">{provider.is_mock ? <Badge variant="warning">mock</Badge> : <Badge variant="outline">live</Badge>}</td>
-                      <td className="py-2 text-xs text-muted-foreground">
+                      <td className="py-2 pr-4 text-xs text-muted-foreground">
                         {provider.last_synced_at ? new Date(provider.last_synced_at).toLocaleString() : "never"}
+                      </td>
+                      <td className="py-2 text-right">
+                        <Button
+                          variant={provider.status === "active" ? "outline" : "secondary"}
+                          size="sm"
+                          onClick={() => toggleProvider(provider.id, provider.status === "active" ? "disabled" : "active")}
+                          disabled={updateProvider.isPending}
+                        >
+                          {provider.status === "active" ? "Disable" : "Enable"}
+                        </Button>
                       </td>
                     </tr>
                   ))}

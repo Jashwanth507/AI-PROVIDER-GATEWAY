@@ -68,6 +68,10 @@ class AdminTenantUpdateRequest(BaseModel):
     status: Literal["active", "suspended"]
 
 
+class AdminProviderUpdateRequest(BaseModel):
+    status: Literal["active", "disabled"]
+
+
 class RoutingProviderOut(BaseModel):
     provider_id: UUID
     provider_name: str

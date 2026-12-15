@@ -12,8 +12,10 @@ from app.db.session import get_db
 from app.integrations.top_billing.client import TopBillingClient
 from app.integrations.top_billing.dependency import get_top_billing_client
 from app.models import Model
+from app.models import Provider, ProviderStatus
 from app.providers.dependencies import get_gemini_provider
 from app.providers.gemini import GeminiProvider
+from app.schemas.admin import AdminProviderUpdateRequest
 from app.schemas.catalogue import (
     AdminModelCreate,
     AdminModelUpdate,
@@ -203,6 +205,38 @@ def admin_list_providers(
         _provider_out(provider)
         for provider in catalogue_service.list_providers(db)
     ]
+
+
+@admin_router.patch(
+    "/providers/{provider_id}",
+    response_model=ProviderOut,
+    summary="Enable or disable a provider (super-admin, audited)",
+)
+def admin_update_provider(
+    provider_id: uuid.UUID,
+    payload: AdminProviderUpdateRequest,
+    admin: UserContext = Depends(require_super_admin),
+    db: Session = Depends(get_db),
+) -> ProviderOut:
+    provider = db.get(Provider, provider_id)
+    if provider is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Provider not found"
+        )
+    before = {"status": provider.status.value}
+    provider.status = ProviderStatus(payload.status)
+    audit_service.record_audit(
+        db,
+        actor=admin,
+        action="provider.update",
+        target_type="provider",
+        target_id=str(provider.id),
+        before=before,
+        after={"status": provider.status.value},
+    )
+    db.commit()
+    db.refresh(provider)
+    return _provider_out(provider)
 
 
 @admin_router.post(

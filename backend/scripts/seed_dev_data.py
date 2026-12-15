@@ -49,10 +49,10 @@ DEV_PASSWORD = "DevPassword123!"  # noqa: S105 - local development only
 KEY_FILE = Path(__file__).resolve().parents[1] / ".dev-seed.json"
 
 
-def _tenant(session) -> Tenant:
-    tenant = session.scalar(select(Tenant).where(Tenant.slug == "demo"))
+def _tenant(session, name: str = "Demo Tenant", slug: str = "demo") -> Tenant:
+    tenant = session.scalar(select(Tenant).where(Tenant.slug == slug))
     if tenant is None:
-        tenant = Tenant(name="Demo Tenant", slug="demo", status=TenantStatus.ACTIVE)
+        tenant = Tenant(name=name, slug=slug, status=TenantStatus.ACTIVE)
         session.add(tenant)
         session.flush()
     return tenant
@@ -133,17 +133,17 @@ def _routing_rule(session, tenant: Tenant, model: Model, provider: Provider) -> 
         )
 
 
-def _api_key(session, tenant: Tenant, user: User) -> ApiKey:
+def _api_key(session, tenant: Tenant, user: User, name: str) -> tuple[ApiKey, str | None]:
     existing = session.scalar(
-        select(ApiKey).where(ApiKey.tenant_id == tenant.id, ApiKey.name == "dev-seed-key")
+        select(ApiKey).where(ApiKey.tenant_id == tenant.id, ApiKey.name == name)
     )
     if existing is not None:
-        return existing
+        return existing, None
     material = generate_api_key()
     key = ApiKey(
         tenant_id=tenant.id,
         user_id=user.id,
-        name="dev-seed-key",
+        name=name,
         key_prefix=material.prefix,
         key_hash=material.key_hash,
         scopes=["models:read", "gateway:invoke"],
@@ -151,11 +151,7 @@ def _api_key(session, tenant: Tenant, user: User) -> ApiKey:
     )
     session.add(key)
     session.flush()
-    KEY_FILE.write_text(
-        json.dumps({"api_key": material.plaintext, "note": "local dev seed key"}, indent=2),
-        encoding="utf-8",
-    )
-    return key
+    return key, material.plaintext
 
 
 def _sample_requests(session, tenant: Tenant, user: User, key: ApiKey, model: Model, provider: Provider) -> None:
@@ -236,12 +232,21 @@ def main() -> int:
 
     with session_scope() as session:
         tenant = _tenant(session)
+        second_tenant = _tenant(session, "Second Tenant", "second-demo")
         admin = _user(session, tenant, "admin@example.com", UserRole.SUPER_ADMIN)
         developer = _user(session, tenant, "dev@example.com", UserRole.DEVELOPER)
+        second_user = _user(session, second_tenant, "second@example.com", UserRole.DEVELOPER)
         wallet_service.ensure_wallet(session, tenant.id, commit=False)
         wallet_service.credit(
             session, tenant_id=tenant.id, amount=Decimal("5000"),
             reason="Development seed funds", operation_id="seed:demo:credit:5000",
+            actor="seed_dev_data.py", commit=False,
+        )
+        wallet_service.ensure_wallet(session, second_tenant.id, commit=False)
+        wallet_service.credit(
+            session, tenant_id=second_tenant.id, amount=Decimal("1000"),
+            reason="Development seed funds (second tenant)",
+            operation_id="seed:second:credit:1000",
             actor="seed_dev_data.py", commit=False,
         )
         primary = _provider(session, "mock-primary", 10)
@@ -250,6 +255,8 @@ def main() -> int:
         model_secondary = _model(session, secondary, "mock-chat-model")
         _routing_rule(session, tenant, model, primary)
         _routing_rule(session, tenant, model_secondary, secondary)
+        _routing_rule(session, second_tenant, model, primary)
+        _routing_rule(session, second_tenant, model_secondary, secondary)
         for seeded_model in (model, model_secondary):
             pricing_service.configure_model_price(
                 session,
@@ -260,17 +267,28 @@ def main() -> int:
                 provider_input_cost_per_million=Decimal("1"),
                 provider_output_cost_per_million=Decimal("3"),
             )
-        key = _api_key(session, tenant, developer)
+        key, demo_plain = _api_key(session, tenant, developer, "dev-seed-key")
+        second_key, second_plain = _api_key(session, second_tenant, second_user, "second-demo-key")
         _sample_requests(session, tenant, developer, key, model, primary)
 
         wallet = wallet_service.get_wallet(session, tenant.id)
+        second_wallet = wallet_service.get_wallet(session, second_tenant.id)
+
+    stored = json.loads(KEY_FILE.read_text(encoding="utf-8")) if KEY_FILE.exists() else {}
+    stored["note"] = "local dev seed keys (gitignored)"
+    if demo_plain:
+        stored["api_key"] = demo_plain
+    if second_plain:
+        stored["second_api_key"] = second_plain
+    KEY_FILE.write_text(json.dumps(stored, indent=2), encoding="utf-8")
 
     print("Seed complete:")
-    print(f"  tenant: demo (admin: {admin.email}, developer: {developer.email})")
-    print(f"  password for both users: {DEV_PASSWORD} (local development only)")
-    print(f"  wallet balance: {wallet.balance} {wallet.currency}")
+    print(f"  tenant demo:   admin {admin.email} (super admin), developer {developer.email}")
+    print(f"  tenant second: developer {second_user.email}")
+    print(f"  password for all users: {DEV_PASSWORD} (local development only)")
+    print(f"  wallets: demo {wallet.balance} {wallet.currency} · second {second_wallet.balance} {second_wallet.currency}")
     print("  providers: mock-primary, mock-secondary (mock type; no paid calls)")
-    print(f"  dev API key file: {KEY_FILE} (gitignored; prefix only shown here)")
+    print(f"  dev API key file: {KEY_FILE} (gitignored; values never printed here)")
     return 0
 
 

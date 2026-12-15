@@ -92,9 +92,13 @@ npx playwright install chromium
 npm run e2e
 ```
 
-The full authenticated E2E flow (login → create key → streaming playground →
-balance drops → admin sees the request) requires the seeded backend + frontend
-running together; it is documented in `docs/frontend-api-contract.md`.
+The authenticated E2E specs (`e2e/integration/`) run against the seeded stack:
+backend on `:8000` with a disposable database (`alembic upgrade head` +
+`python scripts/seed_dev_data.py --yes`), frontend on `:5173` started with
+`VITE_API_BASE_URL=http://127.0.0.1:8000`, and the backend started with
+`CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173` and
+`RATE_LIMIT_AUTH_PER_MINUTE=1000` (many logins per minute). Results are
+summarized in `docs/INTEGRATION_REPORT.md`.
 
 ## Documentation
 

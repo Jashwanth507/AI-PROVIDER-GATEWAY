@@ -1,5 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
-import { AlertCircle, ArrowLeft, RefreshCw } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";import { AlertCircle, ArrowLeft, RefreshCw } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 
 import { apiRequest } from "@/api/client";
@@ -11,11 +10,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
-interface MoneyOut {
-  amount?: string;
-  currency?: string;
-}
-
 interface RequestDetail {
   request: {
     request_id: string;
@@ -25,7 +19,7 @@ interface RequestDetail {
     status_code: number;
     stream_status?: string | null;
     billing_status?: string | null;
-    developer_charge?: MoneyOut | null;
+    developer_charge?: string | null;
     currency?: string | null;
     pricing_version?: number | null;
     latency_ms: number;
@@ -38,15 +32,15 @@ interface RequestDetail {
     input_tokens: number;
     output_tokens: number;
     total_tokens: number;
-    total_cost?: MoneyOut | null;
-    provider_total_cost?: MoneyOut | null;
+    total_cost?: string | null;
+    provider_total_cost?: string | null;
     currency?: string | null;
     pricing_version?: number | null;
   } | null;
   ledger: Array<{
     id: string;
     transaction_type: string;
-    amount: MoneyOut;
+    amount: string;
     status: string;
     idempotency_key: string;
     created_at: string;
@@ -144,8 +138,8 @@ export function RequestDetailPage() {
                 <Field
                   label="Developer charge"
                   value={
-                    detail.data.request.developer_charge?.amount
-                      ? formatMoney(detail.data.request.developer_charge.amount, detail.data.request.developer_charge.currency ?? detail.data.request.currency ?? "INR")
+                    detail.data.request.developer_charge
+                      ? formatMoney(detail.data.request.developer_charge, detail.data.request.currency ?? "INR")
                       : "—"
                   }
                 />
@@ -169,8 +163,8 @@ export function RequestDetailPage() {
                   <Field
                     label="Total cost"
                     value={
-                      detail.data.usage.total_cost?.amount
-                        ? formatMoney(detail.data.usage.total_cost.amount, detail.data.usage.total_cost.currency ?? "INR")
+                      detail.data.usage.total_cost
+                        ? formatMoney(detail.data.usage.total_cost, detail.data.usage.currency ?? "INR")
                         : "—"
                     }
                   />
@@ -206,7 +200,7 @@ export function RequestDetailPage() {
                       <tr key={entry.id} className="border-b last:border-0">
                         <td className="py-2 pr-4 capitalize">{entry.transaction_type}</td>
                         <td className="py-2 pr-4 tabular-nums">
-                          {formatMoney(entry.amount.amount, entry.amount.currency ?? "INR")}
+                          {formatMoney(entry.amount, detail.data.request.currency ?? "INR")}
                         </td>
                         <td className="py-2 pr-4">
                           <Badge variant="secondary">{entry.status}</Badge>

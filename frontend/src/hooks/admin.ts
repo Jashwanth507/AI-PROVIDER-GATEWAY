@@ -249,6 +249,18 @@ export function useAdminProviders() {
   });
 }
 
+export function useUpdateProvider() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ providerId, status }: { providerId: string; status: "active" | "disabled" }) =>
+      apiRequest<ProviderOut>(`/admin/providers/${providerId}`, {
+        method: "PATCH",
+        body: { status },
+      }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin", "providers"] }),
+  });
+}
+
 export function useSyncProviders() {
   const queryClient = useQueryClient();
   return useMutation({
