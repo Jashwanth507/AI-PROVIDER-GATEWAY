@@ -1,0 +1,115 @@
+/**
+ * Typed API client.
+ *
+ * - Endpoint payloads are typed with the generated `components["schemas"]`
+ *   from `types.ts` (regenerate with `npx openapi-typescript`).
+ * - Adds the bearer token (held in memory, injected by the auth provider) and
+ *   an `x-request-id` on every call, and surfaces the gateway request id on
+ *   failures through `ApiError`.
+ */
+
+import type { components } from "@/api/types";
+
+import { ApiError } from "@/api/errors";
+
+export type Schemas = components["schemas"];
+export type WalletOut = Schemas["WalletOut"];
+export type UserResponse = Schemas["UserResponse"];
+export type TokenResponse = Schemas["TokenResponse"];
+export type LoginRequest = Schemas["LoginRequest"];
+
+export const API_BASE_URL: string = (
+  (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "http://127.0.0.1:8000"
+).replace(/\/$/, "");
+
+let authToken: string | null = null;
+
+export function setAuthToken(token: string | null): void {
+  authToken = token;
+}
+
+export function getAuthToken(): string | null {
+  return authToken;
+}
+
+export function generateRequestId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return `fe-${crypto.randomUUID()}`;
+  }
+  return `fe-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+export interface RequestOptions {
+  method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
+  body?: unknown;
+  headers?: Record<string, string>;
+  signal?: AbortSignal;
+  /** Override the ambient token (used by the login call itself). */
+  token?: string | null;
+}
+
+export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const { method = "GET", body, headers = {}, signal, token = authToken } = options;
+  const requestId = generateRequestId();
+
+  const finalHeaders: Record<string, string> = { "x-request-id": requestId, ...headers };
+  if (body !== undefined) finalHeaders["Content-Type"] = "application/json";
+  if (token) finalHeaders.Authorization = `Bearer ${token}`;
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      method,
+      headers: finalHeaders,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal,
+    });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") throw error;
+    throw new ApiError("Network error: could not reach the API.", { status: 0, requestId });
+  }
+
+  const headerRequestId =
+    response.headers.get("x-request-id") ??
+    response.headers.get("x-gateway-request-id") ??
+    requestId;
+  const retryAfterRaw = response.headers.get("retry-after");
+  const retryAfterSeconds =
+    retryAfterRaw && /^\d+$/.test(retryAfterRaw) ? Number(retryAfterRaw) : undefined;
+
+  if (response.status === 204) return undefined as T;
+
+  const text = await response.text();
+  let payload: unknown;
+  if (text) {
+    try {
+      payload = JSON.parse(text);
+    } catch {
+      payload = text;
+    }
+  }
+
+  if (!response.ok) {
+    const envelope = payload as
+      | {
+          error?: { message?: string; code?: string };
+          detail?: unknown;
+          request_id?: string;
+        }
+      | undefined;
+    let message = envelope?.error?.message;
+    if (!message && typeof envelope?.detail === "string") message = envelope.detail;
+    if (!message && Array.isArray(envelope?.detail)) {
+      message = "Validation error: check the submitted fields.";
+    }
+    throw new ApiError(message ?? `Request failed with HTTP ${response.status}`, {
+      status: response.status,
+      code: envelope?.error?.code,
+      requestId: envelope?.request_id ?? headerRequestId,
+      retryAfterSeconds,
+      details: envelope?.detail,
+    });
+  }
+
+  return payload as T;
+}

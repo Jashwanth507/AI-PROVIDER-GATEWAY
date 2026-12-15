@@ -1,0 +1,32 @@
+import {
+  BarChart3,
+  Boxes,
+  KeyRound,
+  LayoutDashboard,
+  Settings,
+  TerminalSquare,
+  Wallet,
+  Webhook,
+} from "lucide-react";
+import { Outlet } from "react-router-dom";
+
+import { SidebarShell, type NavItem } from "@/layouts/SidebarShell";
+
+const items: NavItem[] = [
+  { label: "Dashboard", to: "/", icon: LayoutDashboard, end: true },
+  { label: "API Keys", to: "/keys", icon: KeyRound },
+  { label: "Models", to: "/models", icon: Boxes },
+  { label: "Playground", to: "/playground", icon: TerminalSquare },
+  { label: "Billing", to: "/billing", icon: Wallet },
+  { label: "Usage", to: "/usage", icon: BarChart3 },
+  { label: "Webhooks", to: "/webhooks", icon: Webhook },
+  { label: "Settings", to: "/settings", icon: Settings },
+];
+
+export function UserLayout() {
+  return (
+    <SidebarShell title="Gateway" items={items}>
+      <Outlet />
+    </SidebarShell>
+  );
+}
