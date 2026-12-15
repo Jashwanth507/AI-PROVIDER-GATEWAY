@@ -14,6 +14,7 @@ import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { API_BASE_URL, apiRequest, generateRequestId } from "@/api/client";
+import { useApiKey } from "@/auth/api-key-context";
 import { useModels } from "@/hooks/use-models";
 import { consumeGatewayStream, type GatewayApiKind, type StreamUsage } from "@/lib/gateway-stream";
 import { formatCount, formatMoney } from "@/lib/money";
@@ -105,7 +106,7 @@ function buildSnippet(language: SnippetLanguage, path: string, body: Record<stri
 
 export function PlaygroundPage() {
   const models = useModels();
-  const [apiKey, setApiKey] = useState("");
+  const { apiKey, clearApiKey } = useApiKey();
   const [kind, setKind] = useState<GatewayApiKind>("chat");
   const [model, setModel] = useState("");
   const [system, setSystem] = useState("You are a concise assistant.");
@@ -161,10 +162,11 @@ export function PlaygroundPage() {
     setElapsedMs(null);
     setUsage(null);
     setDetail(null);
-    if (!apiKey.trim()) {
-      toast.error("API key required", { description: "Create one under API Keys and paste it here (kept in memory only)." });
+    if (!apiKey) {
+      toast.error("API key required", { description: "Create one under API Keys and connect it (kept in memory only)." });
       return;
     }
+    const gatewayKey = apiKey;
     if (!activeModel) {
       toast.error("No model available", { description: "The catalogue is empty; sync models first." });
       return;
@@ -185,7 +187,7 @@ export function PlaygroundPage() {
       const response = await fetch(`${API_BASE_URL}${selected.path}`, {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${apiKey.trim()}`,
+          Authorization: `Bearer ${gatewayKey}`,
           "Content-Type": "application/json",
           "x-request-id": generateRequestId(),
         },
@@ -233,7 +235,7 @@ export function PlaygroundPage() {
           });
         }
       }
-      if (id) await fetchDetail(id, apiKey.trim());
+      if (id) await fetchDetail(id, gatewayKey);
     } catch (caught) {
       if (caught instanceof DOMException && caught.name === "AbortError") {
         setWarning("Generation stopped by you. The backend finalized billing for the tokens already produced.");
@@ -280,21 +282,13 @@ export function PlaygroundPage() {
             <CardDescription>Credentials stay in memory only and are never stored.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="pg-key" className="flex items-center gap-1.5">
-                <KeyRound className="h-3.5 w-3.5" aria-hidden /> Gateway API key
-              </Label>
-              <Input
-                id="pg-key"
-                type="password"
-                autoComplete="off"
-                placeholder="aig_live_…"
-                value={apiKey}
-                onChange={(event) => setApiKey(event.target.value)}
-              />
-              <p className="text-xs text-muted-foreground">
-                Create a key under <span className="font-medium">API Keys</span>. It is kept in this page's memory only.
-              </p>
+            <div className="flex items-center justify-between gap-2 rounded-md border bg-muted/40 px-3 py-2 text-xs">
+              <span className="flex items-center gap-1.5">
+                <KeyRound className="h-3.5 w-3.5" aria-hidden /> API key connected (memory only)
+              </span>
+              <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={clearApiKey}>
+                Disconnect
+              </Button>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">

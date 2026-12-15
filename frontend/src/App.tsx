@@ -1,6 +1,7 @@
 import { Route, Routes } from "react-router-dom";
 
 import { ProtectedRoute } from "@/auth/ProtectedRoute";
+import { ApiKeyGate } from "@/components/ApiKeyGate";
 import { AdminLayout } from "@/layouts/AdminLayout";
 import { UserLayout } from "@/layouts/UserLayout";
 import { LoginPage } from "@/pages/LoginPage";
@@ -8,9 +9,16 @@ import { NotFoundPage } from "@/pages/NotFoundPage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
 import { AdminDashboardPage } from "@/pages/admin/AdminDashboardPage";
 import { ApiKeysPage } from "@/pages/user/ApiKeysPage";
+import { BillingPage } from "@/pages/user/BillingPage";
 import { ModelsPage } from "@/pages/user/ModelsPage";
 import { PlaygroundPage } from "@/pages/user/PlaygroundPage";
+import { RequestDetailPage } from "@/pages/user/RequestDetailPage";
+import { UsagePage } from "@/pages/user/UsagePage";
 import { UserDashboardPage } from "@/pages/user/UserDashboardPage";
+
+function gated(element: React.ReactNode) {
+  return <ApiKeyGate>{element}</ApiKeyGate>;
+}
 
 export default function App() {
   return (
@@ -19,14 +27,15 @@ export default function App() {
 
       <Route element={<ProtectedRoute />}>
         <Route element={<UserLayout />}>
-          <Route index element={<UserDashboardPage />} />
+          <Route index element={gated(<UserDashboardPage />)} />
           <Route path="keys" element={<ApiKeysPage />} />
-          <Route path="models" element={<ModelsPage />} />
-          <Route path="playground" element={<PlaygroundPage />} />
-          <Route path="billing" element={<PlaceholderPage title="Billing" milestone="M4" />} />
-          <Route path="usage" element={<PlaceholderPage title="Usage" milestone="M4" />} />
-          <Route path="webhooks" element={<PlaceholderPage title="Webhooks" milestone="M4" />} />
-          <Route path="settings" element={<PlaceholderPage title="Settings" milestone="M4" />} />
+          <Route path="models" element={gated(<ModelsPage />)} />
+          <Route path="playground" element={gated(<PlaygroundPage />)} />
+          <Route path="billing" element={gated(<BillingPage />)} />
+          <Route path="usage" element={gated(<UsagePage />)} />
+          <Route path="requests/:requestId" element={gated(<RequestDetailPage />)} />
+          <Route path="webhooks" element={<PlaceholderPage title="Webhooks" milestone="M5" />} />
+          <Route path="settings" element={<PlaceholderPage title="Settings" milestone="M5" />} />
         </Route>
       </Route>
 
