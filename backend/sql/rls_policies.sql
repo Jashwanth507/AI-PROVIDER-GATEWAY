@@ -91,3 +91,33 @@ DROP POLICY IF EXISTS tenant_isolation ON api_requests;
 CREATE POLICY tenant_isolation ON api_requests
     USING (tenant_id = app_current_tenant_id())
     WITH CHECK (tenant_id = app_current_tenant_id());
+
+-- payments (wallet top-up orders)
+ALTER TABLE payments ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON payments;
+CREATE POLICY tenant_isolation ON payments
+    USING (tenant_id = app_current_tenant_id())
+    WITH CHECK (tenant_id = app_current_tenant_id());
+
+-- tenant_webhooks (outgoing webhook endpoints; signing secret is server-side)
+ALTER TABLE tenant_webhooks ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON tenant_webhooks;
+CREATE POLICY tenant_isolation ON tenant_webhooks
+    USING (tenant_id = app_current_tenant_id())
+    WITH CHECK (tenant_id = app_current_tenant_id());
+
+-- webhook_deliveries (append-only delivery records of tenant events)
+ALTER TABLE webhook_deliveries ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON webhook_deliveries;
+CREATE POLICY tenant_isolation ON webhook_deliveries
+    USING (tenant_id = app_current_tenant_id())
+    WITH CHECK (tenant_id = app_current_tenant_id());
+
+-- Deliberately excluded (platform-internal, never tenant-scoped):
+--   providers, models, model_prices  -> platform-managed catalogue data
+--   alembic_version                  -> migration bookkeeping
+--   payment_webhook_events          -> provider webhook dedup rows (no
+--                                      tenant_id; written only by the
+--                                      service connection)
+-- The client roles hold no privileges on these tables (see migration
+-- c036665f1f41), so RLS is not the only barrier for them.
