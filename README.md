@@ -122,8 +122,8 @@ Evaluator walkthrough: [EVALUATION_GUIDE.md](EVALUATION_GUIDE.md)
 | Service | URL |
 |---|---|
 | Frontend | _pending (Vercel)_ |
-| API | _pending (Render)_ |
-| API docs (Swagger) | _pending (`<API_URL>/docs`)_ |
+| API | **https://ai-provider-gateway-1.onrender.com** (Render, live) |
+| API docs (Swagger) | https://ai-provider-gateway-1.onrender.com/docs |
 
 ## Documentation
 

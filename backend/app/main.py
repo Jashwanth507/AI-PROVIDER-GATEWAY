@@ -81,6 +81,10 @@ def create_app() -> FastAPI:
     app.add_exception_handler(RequestValidationError, validation_error_handler)
     app.add_exception_handler(StarletteHTTPException, api_http_exception_handler)
 
+    @app.get("/", include_in_schema=False)
+    def root() -> dict:
+        return {"service": "ai-gateway", "status": "ok", "docs": "/docs"}
+
     # Added first so CORS remains the outermost middleware (headers on errors).
     app.add_middleware(
         RequestBodyLimitMiddleware,

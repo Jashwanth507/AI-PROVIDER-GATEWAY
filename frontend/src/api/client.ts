@@ -18,8 +18,11 @@ export type UserResponse = Schemas["UserResponse"];
 export type TokenResponse = Schemas["TokenResponse"];
 export type LoginRequest = Schemas["LoginRequest"];
 
+const configuredBase = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
+// Production builds must configure VITE_API_BASE_URL; the loopback default
+// only exists for the local dev server and tests.
 export const API_BASE_URL: string = (
-  (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "http://127.0.0.1:8000"
+  configuredBase || (import.meta.env.DEV ? "http://127.0.0.1:8000" : "")
 ).replace(/\/$/, "");
 
 let authToken: string | null = null;
