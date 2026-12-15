@@ -137,3 +137,29 @@ account policy is agreed.
 4. **Upstash** → rotate the Redis password → update `REDIS_URL` in Render.
 
 Assessment: **NOT fully production-ready** until steps 1–3 are done; backend health and the automated suites are green.
+
+## Google OAuth fix (2026-12-16)
+
+Root cause of "OAuth client was not found": the frontend `VITE_GOOGLE_CLIENT_ID` held a
+malformed 144-character value (the client id with a duplicated suffix), while the backend
+`GOOGLE_CLIENT_ID` held the valid 72-character Web Application client id.
+
+| Check | Status | Evidence |
+|---|---|---|
+| Frontend reads `VITE_GOOGLE_CLIENT_ID` | **PASS** | `LoginPage.tsx` / `RegisterPage.tsx` use `import.meta.env.VITE_GOOGLE_CLIENT_ID`; no client secret in frontend code |
+| Frontend value corrected locally | **PASS** | Now identical to the backend value (72 chars, no whitespace/quotes) |
+| Backend validates audience | **PASS** | `/auth/google` uses `verify_oauth2_token(..., GOOGLE_CLIENT_ID)`; invalid token → **401** |
+| Google Cloud authorized origins | **BLOCKED** | Browser console: "The given origin is not allowed for the given client ID" for `http://localhost:5173` |
+| Local OAuth test | **BLOCKED** | Button initializes (1 iframe, no client-not-found), sign-in blocked by the origin setting |
+| Production OAuth test | **BLOCKED** | Requires `VITE_GOOGLE_CLIENT_ID` in Vercel and `GOOGLE_CLIENT_ID` in Render (manual) |
+
+No redirect URI is required: the implementation uses Google Identity Services ID tokens
+(`GoogleLogin` → `POST /auth/google`), not an OAuth redirect flow.
+
+### Manual steps
+1. Google Cloud Console → APIs & Services → Credentials → your **Web application** client:
+   add `https://ai-provider-gateway-lz12rk7pk-231501506-6906s-projects.vercel.app` and
+   `http://localhost:5173` under **Authorized JavaScript origins**.
+2. Vercel → Environment Variables: `VITE_GOOGLE_CLIENT_ID` = the same client id → redeploy.
+3. Render → Environment: `GOOGLE_CLIENT_ID` = the same client id → redeploy.
+4. Retry Google sign-in; existing email/password login remains unaffected.
