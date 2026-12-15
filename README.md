@@ -1,26 +1,128 @@
 # AI Provider Gateway
 
-A gateway that sits in front of multiple AI providers behind a single unified interface.
+A production-oriented, multi-provider AI API gateway: one unified API in front of
+several AI providers, with a model catalogue, intelligent routing, usage
+metering, a prepaid wallet, API-key auth with multi-tenancy, and React
+dashboards for developers and super admins.
 
-## Structure
+![Architecture](docs/assets/architecture.svg)
+
+## Features
+
+- **Unified API**: OpenAI-compatible Chat Completions, OpenAI Responses and
+  Anthropic Messages, all with SSE streaming.
+- **Provider adapters**: Top Billing (live), Gemini, OpenAI, Anthropic, mock.
+- **Model catalogue & routing**: priority / cheapest / explicit pin, circuit
+  breaker, safe fallback (never retries ambiguous paid calls).
+- **Metering & billing**: provider-reported tokens, versioned Decimal pricing,
+  developer charge vs provider cost.
+- **Prepaid wallet**: row-locked reserve → settle → release, immutable ledger,
+  idempotent operations, spend caps, reconciliation queue.
+- **Auth & tenancy**: JWT users (roles) for the dashboard, hashed API keys with
+  scopes/expiry/IP allowlist for the gateway, tenant isolation in every query.
+- **Payments**: Razorpay top-ups with signature-verified, exactly-once webhook
+  crediting.
+- **Observability**: health probes, Prometheus metrics, structured logs with
+  secret redaction, alerting, signed tenant webhooks.
+- **Frontend**: React 18 + TypeScript dashboards (user + super-admin),
+  streaming playground, billing screens, dark/light mode, responsive layout.
+
+## Repository layout
 
 ```
-ai-provider-gateway/
-├── backend/    # API server, provider adapters, routing
-├── frontend/   # Web UI
-├── docs/       # Architecture, API reference, guides
-├── .gitignore
-└── README.md
+backend/   FastAPI app, providers, routing, wallet, payments, migrations, tests
+frontend/  React + TypeScript dashboards (Vite)
+docs/      Architecture, API contract, audits and runbooks
+scripts/   Staging/backup/verification PowerShell + Python tooling
+ops/       Prometheus configuration
 ```
 
-## Getting started
+## Quick start
 
-Each part of the project is set up independently:
+### Backend
 
-- **backend** – see `backend/README.md` once the backend is scaffolded
-- **frontend** - planned React + TypeScript dashboards (not yet implemented; the API surface is documented in `docs/frontend-api-contract.md`)
-- **docs** – project documentation lives in `docs/`
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\pip install -r requirements.txt -r requirements-dev.txt
+copy .env.example .env    # fill DB_* / JWT_SECRET / TB_API_KEY locally (never commit)
+.\.venv\Scripts\python -m alembic upgrade head
+.\.venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
 
-## Development
+API docs: http://127.0.0.1:8000/docs
 
-_Setup instructions will be added as the backend and frontend are implemented._
+### Seed demo data
+
+Creates a demo tenant, an admin, a developer user, a funded wallet, mock
+providers and sample usage (no paid calls):
+
+```powershell
+cd backend
+$env:APP_ENV="development"
+.\.venv\Scripts\python scripts\seed_dev_data.py --yes
+```
+
+Demo logins (local development only): `admin@example.com` (super admin) and
+`dev@example.com` (developer) with password `DevPassword123!`. The seeded
+gateway API key is written to the gitignored `backend/.dev-seed.json`.
+
+### Frontend
+
+```powershell
+cd frontend
+npm install
+copy .env.example .env    # VITE_API_BASE_URL=http://127.0.0.1:8000
+npm run dev              # http://localhost:5173
+```
+
+## Tests
+
+```powershell
+# backend (392-suite; opt-in PostgreSQL concurrency needs WALLET_TEST_DATABASE_URL)
+cd backend
+.\.venv\Scripts\python -m pytest -q
+
+# frontend unit tests
+cd frontend
+npm test
+
+# frontend E2E (login/theme/404 specs run without a backend; needs browsers once)
+npx playwright install chromium
+npm run e2e
+```
+
+The full authenticated E2E flow (login → create key → streaming playground →
+balance drops → admin sees the request) requires the seeded backend + frontend
+running together; it is documented in `docs/frontend-api-contract.md`.
+
+## Documentation
+
+- `docs/SPEC.md` — buildathon problem statement and requirement status
+- `docs/ARCHITECTURE.md` — pipeline, components, DB tables, routing/billing rules
+- `docs/frontend-api-contract.md` — complete API contract for the dashboards
+- `docs/unified-api.md`, `docs/streaming.md` — API surface and SSE formats
+- `docs/wallet-billing.md`, `docs/step-10-prepaid-wallet-billing.md` — billing design
+- `docs/live-topbilling-verification.md` — live Top Billing proof (chat + streaming)
+- `docs/complete-project-re-audit-report.md` — latest audit with fixes applied
+- `docs/deployment-readiness.md` — production readiness blockers
+
+## Limitations
+
+- No embeddings or end-to-end tool calling (adapters expose chat/streaming).
+- No response-replay idempotency (wallet-level idempotency is implemented).
+- No admin MFA, user/tenant management APIs, routing-rules admin API, audit-log
+  API or invoices yet (screens show an honest "Coming soon").
+- Tenant-level usage analytics API is missing (admin analytics only).
+- Razorpay live sandbox is unverified without merchant test credentials; PITR
+  and paid Supabase backups are not enabled.
+- The frontend stores the dashboard JWT in memory (sessionStorage reload
+  fallback) and the gateway API key in memory only.
+
+## Future work
+
+- Live Razorpay test-mode verification and invoicing/GST policy.
+- Admin MFA and dual approval for financial actions.
+- Tenant analytics endpoint, session spend caps, TPM/concurrency limits.
+- Supabase staging project, pooler verification and restore rehearsal.
+- Hosting, domain, HTTPS and production migration/pricing activation.

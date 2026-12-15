@@ -37,10 +37,13 @@ VITE_APP_NAME=AI Provider Gateway
    gate).
 6. **API keys vs JWT**: the `aig_live_…` keys are for the gateway endpoints
    (`/v1/chat/completions`, `/v1/responses`, `/v1/messages`, `/v1/models`,
-   request inspection, wallet read). Dashboard JWT is for `/auth/*`,
-   `/api-keys`, `/admin/*`. The playground can authenticate with either a
-   dashboard JWT or an API key (`Authorization: Bearer aig_live_…`, or
-   `x-api-key` for the Messages endpoint).
+   `/v1/wallet*`, request inspection). Dashboard JWT is for `/auth/*`,
+   `/api-keys`, `/admin/*`. **Important correction:** every `/v1/*` route
+   authenticates with an API key (the generated reference below labels all
+   HTTPBearer routes "Bearer JWT" because they share the same OpenAPI
+   security scheme; the actual dependency is `get_api_key_context`). The
+   dashboard therefore asks for an API key (kept in memory only) before
+   showing /v1-backed screens, or the playground uses one directly.
 7. Token handling: keep the JWT in memory (or sessionStorage); on **401**
    clear it and redirect to login. There is no refresh-token endpoint.
 
