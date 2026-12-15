@@ -16,6 +16,8 @@ import { toast } from "sonner";
 
 import { API_BASE_URL, apiRequest, generateRequestId } from "@/api/client";
 import { useApiKey } from "@/auth/api-key-context";
+import { ModelCombobox, type ModelPriceSummary } from "@/components/ModelCombobox";
+import { usePublicPricing } from "@/hooks/use-public-catalogue";
 import { useModels } from "@/hooks/use-models";
 import { consumeGatewayStream, type GatewayApiKind, type StreamUsage } from "@/lib/gateway-stream";
 import { formatCount, formatMoney } from "@/lib/money";
@@ -136,6 +138,21 @@ export function PlaygroundPage() {
   const selected = useMemo(() => APIS.find((api) => api.value === kind)!, [kind]);
   const selectedModel = models.data?.data.find((entry) => entry.model_name === model || entry.public_model_id === model);
   const activeModel = model || models.data?.data[0]?.model_name || "";
+  const publicPricing = usePublicPricing();
+  const modelPrices = useMemo(
+    () =>
+      Object.fromEntries(
+        (publicPricing.data ?? []).map((row) => [
+          row.model_id,
+          {
+            inputPerMillion: row.input_price_per_million,
+            outputPerMillion: row.output_price_per_million,
+            currency: row.currency,
+          } satisfies ModelPriceSummary,
+        ]),
+      ),
+    [publicPricing.data],
+  );
   const snippet = useMemo(
     () =>
       buildSnippet(
@@ -314,22 +331,16 @@ export function PlaygroundPage() {
                 </select>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="pg-model">Model</Label>
+                <Label>Model</Label>
                 {models.isPending ? (
                   <Skeleton className="h-9 w-full" />
                 ) : (
-                  <select
-                    id="pg-model"
-                    className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  <ModelCombobox
+                    models={models.data?.data ?? []}
+                    prices={modelPrices}
                     value={activeModel}
-                    onChange={(event) => setModel(event.target.value)}
-                  >
-                    {(models.data?.data ?? []).map((entry) => (
-                      <option key={entry.id} value={entry.model_name}>
-                        {entry.display_name} ({entry.model_name})
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setModel}
+                  />
                 )}
               </div>
             </div>
