@@ -27,6 +27,21 @@ test("tenant isolation, admin gate and session expiry", async ({ page, request }
       data: { status: "active" },
     });
   }
+  // Self-healing wallet: a previous failed run may have drained tenant B.
+  const tenants = await request.get(`${API_URL}/admin/tenants?search=Second%20Tenant`, {
+    headers: authHeader(adminToken),
+  });
+  const tenantId = ((await tenants.json()) as Array<{ id: string }>)[0].id;
+  const walletResponse = await request.get(`${API_URL}/admin/wallets/${tenantId}`, {
+    headers: authHeader(adminToken),
+  });
+  const available = Number(((await walletResponse.json()) as { available_balance: string }).available_balance);
+  if (available < 10) {
+    await request.post(`${API_URL}/admin/wallets/${tenantId}/credits`, {
+      headers: authHeader(adminToken),
+      data: { amount: "1000", reason: "e2e baseline", operation_id: `e2e:baseline:${Date.now()}` },
+    });
+  }
 
   // --- API tenant isolation: tenant B's request is invisible to tenant A ---
   const secondChat = await request.post(`${API_URL}/v1/chat/completions`, {
@@ -60,7 +75,9 @@ test("tenant isolation, admin gate and session expiry", async ({ page, request }
 
   await login(page, USERS.dev, PASSWORDS.dev);
   await page.goto("/admin");
-  await expect(page.getByText("Super admin access required")).toBeVisible();
+  // The admin portal has its own session: a user session lands on its login.
+  await expect(page).toHaveURL(/\/admin\/login$/);
+  await expect(page.getByRole("heading", { name: "Admin overview" })).toHaveCount(0);
 
   // --- Wallet UI shows only the session tenant's wallet ---
   await page.goto("/");
@@ -68,7 +85,7 @@ test("tenant isolation, admin gate and session expiry", async ({ page, request }
   await expect(page.getByText("Wallet balance")).toBeVisible();
 
   // --- Invalid/expired JWT logs the user out cleanly ---
-  await page.evaluate(() => sessionStorage.setItem("apg.access_token", "invalid.jwt.value"));
+  await page.evaluate(() => sessionStorage.setItem("apg.user_token", "invalid.jwt.value"));
   await page.reload();
   await expect(page).toHaveURL(/\/login$/, { timeout: 15_000 });
 });

@@ -36,8 +36,8 @@ function Forbidden() {
 }
 
 /**
- * Auth + role gate. Renders the nested route (or children) only when the
- * session is valid; the backend enforces the same rules independently.
+ * Auth + role gate. The admin portal redirects to its own /admin/login and
+ * the user dashboard to /login. The backend enforces the same rules.
  */
 export function ProtectedRoute({
   role,
@@ -48,10 +48,17 @@ export function ProtectedRoute({
 }) {
   const { status, user } = useAuth();
   const location = useLocation();
+  const isAdminArea = location.pathname.startsWith("/admin");
 
   if (status === "loading") return <FullPageLoader />;
   if (status === "anonymous") {
-    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+    return (
+      <Navigate
+        to={isAdminArea ? "/admin/login" : "/login"}
+        replace
+        state={{ from: location.pathname }}
+      />
+    );
   }
   if (role && user?.role !== role) return <Forbidden />;
 

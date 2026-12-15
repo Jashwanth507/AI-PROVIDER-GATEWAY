@@ -11,7 +11,12 @@ export interface AuthUser {
 
 export type AuthStatus = "loading" | "authenticated" | "anonymous";
 
+/** The user dashboard and the hidden admin portal have separate sessions. */
+export type AuthArea = "user" | "admin";
+
 export interface AuthContextValue {
+  /** Which area this context view belongs to (from the current route). */
+  area: AuthArea;
   status: AuthStatus;
   user: AuthUser | null;
   isAdmin: boolean;

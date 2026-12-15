@@ -5,6 +5,8 @@ import { ApiKeyGate } from "@/components/ApiKeyGate";
 import { AdminLayout } from "@/layouts/AdminLayout";
 import { UserLayout } from "@/layouts/UserLayout";
 import { LoginPage } from "@/pages/LoginPage";
+import { RegisterPage } from "@/pages/RegisterPage";
+import { AdminLoginPage } from "@/pages/AdminLoginPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 import { AdminAnalyticsPage } from "@/pages/admin/AdminAnalyticsPage";
 import { AdminAuditLogsPage } from "@/pages/admin/AdminAuditLogsPage";
@@ -38,6 +40,8 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
+      <Route path="/admin/login" element={<AdminLoginPage />} />
 
       <Route element={<ProtectedRoute />}>
         <Route element={<UserLayout />}>

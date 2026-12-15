@@ -6,6 +6,7 @@ import {
   authHeader,
   connectApiKey,
   login,
+  loginAdmin,
   PASSWORDS,
   seedKeys,
   USERS,
@@ -38,8 +39,7 @@ test("disabling the preferred provider falls back to the next one", async ({ pag
   // Baseline: both providers enabled.
   expect((await chat(keys.api_key)).status()).toBe(200);
 
-  await login(page, USERS.admin, PASSWORDS.admin);
-  await page.goto("/admin");
+  await loginAdmin(page);
   await page.getByRole("link", { name: "Providers" }).click();
   await expect(page.getByRole("heading", { name: "Providers" })).toBeVisible();
 
@@ -65,6 +65,7 @@ test("disabling the preferred provider falls back to the next one", async ({ pag
   await expect(page.getByText("Provider enabled")).toBeVisible();
   expect((await chat(keys.api_key)).status()).toBe(200);
 
+  await login(page, USERS.dev, PASSWORDS.dev);
   await page.goto("/playground");
   await connectApiKey(page, keys.api_key);
   await page.getByLabel("Model").selectOption("mock-chat-model");

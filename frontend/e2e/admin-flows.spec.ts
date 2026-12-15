@@ -19,12 +19,12 @@ function devApiKey(): string {
   return parsed.api_key;
 }
 
-async function login(page: Page, email: string, password: string): Promise<void> {
-  await page.goto("/login");
-  await page.getByLabel("Email").fill(email);
-  await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/$/);
+async function loginAdmin(page: Page): Promise<void> {
+  await page.goto("/admin/login");
+  await page.getByLabel("Email").fill(ADMIN.email);
+  await page.getByLabel("Password").fill(ADMIN.password);
+  await page.getByRole("button", { name: "Sign in to admin" }).click();
+  await expect(page).toHaveURL(/\/admin$/);
 }
 
 async function putSecondaryFirst(page: Page): Promise<void> {
@@ -43,7 +43,7 @@ async function putSecondaryFirst(page: Page): Promise<void> {
 }
 
 test("routing change is recorded in the audit log", async ({ page }) => {
-  await login(page, ADMIN.email, ADMIN.password);
+  await loginAdmin(page);
   await putSecondaryFirst(page);
 
   const preview = page.getByText(/picks mock-secondary/);
@@ -59,8 +59,15 @@ test("routing change is recorded in the audit log", async ({ page }) => {
 });
 
 test("playground request is served by the newly preferred provider", async ({ page }) => {
-  await login(page, ADMIN.email, ADMIN.password);
+  await loginAdmin(page);
   await putSecondaryFirst(page);
+
+  // Sessions are separate: also sign in to the user area as a developer.
+  await page.goto("/login");
+  await page.getByLabel("Email").fill("dev@example.com");
+  await page.getByLabel("Password").fill("DevPassword123!");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/$/);
 
   await page.goto("/playground");
   await page.getByLabel("API key").fill(devApiKey());
@@ -108,7 +115,7 @@ test("suspended tenant session is rejected (401 by design, not 403)", async ({ p
   // Session works before suspension.
   expect((await request.get(`${API_URL}/auth/me`, { headers: { Authorization: `Bearer ${token}` } })).status()).toBe(200);
 
-  await login(page, ADMIN.email, ADMIN.password);
+  await loginAdmin(page);
   await page.goto(`/admin/tenants?focus=${tenantId}`);
   await page.getByLabel("Search tenants").fill("Suspend Co");
   await page.getByRole("button", { name: "View" }).first().click();

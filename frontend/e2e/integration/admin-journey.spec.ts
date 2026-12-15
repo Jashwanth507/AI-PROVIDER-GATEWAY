@@ -1,13 +1,13 @@
 import { expect, test } from "@playwright/test";
 
-import { login, noProblems, PASSWORDS, shot, USERS, watchNetwork } from "./helpers";
+import { loginAdmin, noProblems, shot, watchNetwork } from "./helpers";
 
 /** Full super-admin journey: every admin page against the seeded stack. */
 test("admin journey: overview ??? tenants ??? users ??? providers ??? models ??? routing ??? wallets ??? payments ??? reconciliation ??? analytics ??? operations ??? audit", async ({ page }) => {
   test.setTimeout(300_000);
   const problems = watchNetwork(page);
 
-  await login(page, USERS.admin, PASSWORDS.admin);
+  await loginAdmin(page);
   await page.goto("/admin");
   await expect(page.getByRole("heading", { name: "Admin overview" })).toBeVisible();
   await expect(page.getByText("Provider health (circuit breakers)")).toBeVisible();

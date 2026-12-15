@@ -1,4 +1,4 @@
-import { ChevronDown, LayoutDashboard, LogOut, Settings, ShieldCheck } from "lucide-react";
+import { ChevronDown, LayoutDashboard, LogOut, Settings } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { useAuth } from "@/auth/auth-context";
@@ -52,13 +52,6 @@ export function UserMenu() {
             <LayoutDashboard className="h-4 w-4" /> User dashboard
           </Link>
         </DropdownMenuItem>
-        {isAdmin && (
-          <DropdownMenuItem asChild>
-            <Link to="/admin">
-              <ShieldCheck className="h-4 w-4" /> Admin panel
-            </Link>
-          </DropdownMenuItem>
-        )}
         <DropdownMenuItem asChild>
           <Link to="/settings">
             <Settings className="h-4 w-4" /> Settings

@@ -6,8 +6,8 @@ import { Toaster } from "sonner";
 
 import App from "@/App";
 import { isApiError } from "@/api/errors";
-import { AuthProvider } from "@/auth/AuthProvider";
 import { ApiKeyProvider } from "@/auth/ApiKeyProvider";
+import { AuthProvider } from "@/auth/AuthProvider";
 import { ThemeProvider } from "@/theme/ThemeProvider";
 
 import "@/index.css";
@@ -32,14 +32,14 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ThemeProvider>
       <QueryClientProvider client={queryClient}>
-        <AuthProvider>
-          <ApiKeyProvider>
-            <BrowserRouter>
+        <BrowserRouter>
+          <AuthProvider>
+            <ApiKeyProvider>
               <App />
               <Toaster richColors closeButton position="top-right" />
-            </BrowserRouter>
-          </ApiKeyProvider>
-        </AuthProvider>
+            </ApiKeyProvider>
+          </AuthProvider>
+        </BrowserRouter>
       </QueryClientProvider>
     </ThemeProvider>
   </StrictMode>,

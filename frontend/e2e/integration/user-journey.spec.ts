@@ -29,9 +29,8 @@ test("user journey: dashboard → keys → models → playground → billing →
   const keys = seedKeys();
   const problems = watchNetwork(page, { allow: [/\/v1\/wallet\/topups/] });
 
-  // --- login + API key gate + dashboard ---
+  // --- login + dashboard (wallet reads use the JWT) ---
   await login(page, USERS.dev, PASSWORDS.dev);
-  await connectApiKey(page, keys.api_key);
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
   await expect(page.getByText("Wallet balance")).toBeVisible();
   await expect(page.getByText("Daily spend (last 7 days)")).toBeVisible();
@@ -58,8 +57,9 @@ test("user journey: dashboard → keys → models → playground → billing →
   await page.getByRole("dialog").getByRole("button", { name: "Revoke key" }).click();
   await expect(page.getByText("API key revoked")).toBeVisible();
 
-  // --- models ---
+  // --- models (first /v1-backed page: connect the key here) ---
   await page.getByRole("link", { name: "Models" }).click();
+  await connectApiKey(page, keys.api_key);
   await expect(page.getByRole("heading", { name: "Models" })).toBeVisible();
   await expect(page.getByText("mock-chat-model").first()).toBeVisible();
   await page.getByLabel("Capability").selectOption("streaming");

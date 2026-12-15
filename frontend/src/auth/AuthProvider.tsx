@@ -1,17 +1,33 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useLocation } from "react-router-dom";
 
 import { apiRequest, setAuthToken, type TokenResponse, type UserResponse } from "@/api/client";
+import { ApiError } from "@/api/errors";
 import {
   AuthContext,
-  type AuthStatus,
+  type AuthArea,
   type AuthUser,
 } from "@/auth/auth-context";
 
 /**
- * JWT lifecycle: the token lives in memory; sessionStorage is only a reload
- * fallback (never localStorage). A 401 clears it and returns to login.
+ * Two independent sessions:
+ * - user dashboard  -> sessionStorage "apg.user_token"
+ * - hidden admin    -> sessionStorage "apg.admin_token"
+ *
+ * The token is held in memory; sessionStorage is only a reload fallback. The
+ * ambient API token is scoped to the area of the current route, so a user
+ * session never authorizes admin pages and vice versa. Stale tokens are
+ * validated with /auth/me on load and removed when invalid.
  */
-const TOKEN_KEY = "apg.access_token";
+const TOKEN_KEYS: Record<AuthArea, string> = {
+  user: "apg.user_token",
+  admin: "apg.admin_token",
+};
+
+interface Session {
+  token: string;
+  user: AuthUser;
+}
 
 function toAuthUser(raw: UserResponse): AuthUser {
   return {
@@ -25,93 +41,118 @@ function toAuthUser(raw: UserResponse): AuthUser {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [status, setStatus] = useState<AuthStatus>("loading");
-  const [user, setUser] = useState<AuthUser | null>(null);
+  const location = useLocation();
+  const area: AuthArea = location.pathname.startsWith("/admin") ? "admin" : "user";
 
-  const clear = useCallback(() => {
-    setAuthToken(null);
-    sessionStorage.removeItem(TOKEN_KEY);
-    setUser(null);
-    setStatus("anonymous");
-  }, []);
+  const [sessions, setSessions] = useState<Record<AuthArea, Session | null>>({
+    user: null,
+    admin: null,
+  });
+  const [restoring, setRestoring] = useState(true);
 
   useEffect(() => {
-    const stored = sessionStorage.getItem(TOKEN_KEY);
-    if (!stored) {
-      setStatus("anonymous");
-      return;
-    }
     let cancelled = false;
-    setAuthToken(stored);
-    apiRequest<UserResponse>("/auth/me")
-      .then((me) => {
-        if (cancelled) return;
-        setUser(toAuthUser(me));
-        setStatus("authenticated");
-      })
-      .catch(() => {
-        if (!cancelled) clear();
-      });
+    const restore = async () => {
+      const next: Record<AuthArea, Session | null> = { user: null, admin: null };
+      for (const areaKey of ["user", "admin"] as AuthArea[]) {
+        const token = sessionStorage.getItem(TOKEN_KEYS[areaKey]);
+        if (!token) continue;
+        try {
+          const me = await apiRequest<UserResponse>("/auth/me", { token });
+          next[areaKey] = { token, user: toAuthUser(me) };
+        } catch {
+          // Stale/invalid stored session: clear it so it is never reused.
+          sessionStorage.removeItem(TOKEN_KEYS[areaKey]);
+        }
+      }
+      if (!cancelled) {
+        setSessions(next);
+        setRestoring(false);
+      }
+    };
+    void restore();
     return () => {
       cancelled = true;
     };
-  }, [clear]);
+  }, []);
 
-  const login = useCallback(async (email: string, password: string) => {
-    const token = await apiRequest<TokenResponse>("/auth/login", {
-      method: "POST",
-      body: { email, password },
-      token: null,
-    });
-    setAuthToken(token.access_token);
-    sessionStorage.setItem(TOKEN_KEY, token.access_token);
-    try {
-      const me = await apiRequest<UserResponse>("/auth/me");
-      setUser(toAuthUser(me));
-      setStatus("authenticated");
-    } catch (error) {
-      clear();
-      throw error;
-    }
-  }, [clear]);
+  const active = sessions[area];
 
-  const loginWithGoogle = useCallback(
-    async (credential: string) => {
+  // Scope the ambient API token to the rendered area synchronously, so child
+  // queries can never fire with the other area's credentials.
+  setAuthToken(active?.token ?? null);
+
+  const signIn = useCallback(
+    async (target: AuthArea, email: string, password: string) => {
+      const token = await apiRequest<TokenResponse>("/auth/login", {
+        method: "POST",
+        body: { email, password },
+        token: null,
+      });
+      const me = await apiRequest<UserResponse>("/auth/me", { token: token.access_token });
+      if (target === "admin" && me.role !== "super_admin") {
+        throw new ApiError("Not authorized: a super admin account is required.", {
+          status: 403,
+        });
+      }
+      sessionStorage.setItem(TOKEN_KEYS[target], token.access_token);
+      setSessions((previous) => ({
+        ...previous,
+        [target]: { token: token.access_token, user: toAuthUser(me) },
+      }));
+    },
+    [],
+  );
+
+  const signInWithGoogle = useCallback(
+    async (target: AuthArea, credential: string) => {
       const token = await apiRequest<TokenResponse>("/auth/google", {
         method: "POST",
         body: { credential },
         token: null,
       });
-      setAuthToken(token.access_token);
-      sessionStorage.setItem(TOKEN_KEY, token.access_token);
-      try {
-        const me = await apiRequest<UserResponse>("/auth/me");
-        setUser(toAuthUser(me));
-        setStatus("authenticated");
-      } catch (error) {
-        clear();
-        throw error;
+      const me = await apiRequest<UserResponse>("/auth/me", { token: token.access_token });
+      if (target === "admin" && me.role !== "super_admin") {
+        throw new ApiError("Not authorized: a super admin account is required.", {
+          status: 403,
+        });
       }
+      sessionStorage.setItem(TOKEN_KEYS[target], token.access_token);
+      setSessions((previous) => ({
+        ...previous,
+        [target]: { token: token.access_token, user: toAuthUser(me) },
+      }));
     },
-    [clear],
+    [],
   );
 
+  const logout = useCallback(() => {
+    sessionStorage.removeItem(TOKEN_KEYS[area]);
+    setSessions((previous) => ({ ...previous, [area]: null }));
+  }, [area]);
+
   const refreshUser = useCallback(async () => {
-    const me = await apiRequest<UserResponse>("/auth/me");
-    setUser(toAuthUser(me));
-  }, []);
+    const current = sessions[area];
+    if (!current) return;
+    const me = await apiRequest<UserResponse>("/auth/me", { token: current.token });
+    setSessions((previous) => ({
+      ...previous,
+      [area]: { token: current.token, user: toAuthUser(me) },
+    }));
+  }, [area, sessions]);
 
   const value = useMemo(
     () => ({
-      status,
-      user,
-      isAdmin: user?.role === "super_admin",
-      login,
-      loginWithGoogle,
-      logout: clear,
+      area,
+      status: restoring ? ("loading" as const) : active ? ("authenticated" as const) : ("anonymous" as const),
+      user: active?.user ?? null,
+      isAdmin: active?.user.role === "super_admin",
+      login: (email: string, password: string) => signIn(area, email, password),
+      loginWithGoogle: (credential: string) => signInWithGoogle(area, credential),
+      logout,
       refreshUser,
     }),
-    [status, user, login, loginWithGoogle, clear, refreshUser],
+    [area, restoring, active, signIn, signInWithGoogle, logout, refreshUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

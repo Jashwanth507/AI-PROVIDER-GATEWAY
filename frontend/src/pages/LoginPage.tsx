@@ -1,7 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, Link } from "react-router-dom";
 import { toast } from "sonner";
 import { z } from "zod";
 import { ArrowRight, KeyRound, ShieldCheck, Waypoints } from "lucide-react";
@@ -29,6 +29,7 @@ export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from;
+  const message = (location.state as { message?: string } | null)?.message;
 
   const {
     register,
@@ -136,6 +137,11 @@ export function LoginPage() {
                 Use your gateway account to access the dashboard.
               </p>
             </div>
+            {message && (
+              <p className="rounded-md border border-success/40 bg-success/10 p-2.5 text-sm text-success" role="status">
+                {message}
+              </p>
+            )}
             <form onSubmit={onSubmit} className="space-y-4" noValidate>
               <div className="space-y-2">
                 <Label htmlFor="email">Email</Label>
@@ -185,8 +191,11 @@ export function LoginPage() {
                 <div id="google-signin-button" className="flex justify-center" />
               </>
             )}
-            <p className="text-center text-xs text-muted-foreground">
-              Demo credentials are listed in the project README after running the seed script.
+            <p className="text-center text-sm text-muted-foreground">
+              Don&apos;t have an account?{" "}
+              <Link to="/register" className="font-medium text-foreground underline underline-offset-4">
+                Register
+              </Link>
             </p>
           </div>
         </div>

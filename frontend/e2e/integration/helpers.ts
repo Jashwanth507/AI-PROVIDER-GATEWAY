@@ -36,6 +36,15 @@ export async function login(page: Page, email: string, password: string): Promis
   await expect(page).toHaveURL(/\/$/, { timeout: 15_000 });
 }
 
+/** Signs in through the hidden admin portal (/admin/login). */
+export async function loginAdmin(page: Page): Promise<void> {
+  await page.goto("/admin/login");
+  await page.getByLabel("Email").fill(USERS.admin);
+  await page.getByLabel("Password").fill(PASSWORDS.admin);
+  await page.getByRole("button", { name: "Sign in to admin" }).click();
+  await expect(page).toHaveURL(/\/admin$/, { timeout: 15_000 });
+}
+
 /** Fills the in-memory API-key gate when a /v1-backed screen shows it. */
 export async function connectApiKey(page: Page, key: string): Promise<void> {
   const input = page.getByLabel("API key");

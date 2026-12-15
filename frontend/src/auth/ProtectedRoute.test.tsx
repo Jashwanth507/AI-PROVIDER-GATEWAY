@@ -35,6 +35,7 @@ const base: AuthContextValue = {
     tenantName: "Demo",
   },
   isAdmin: false,
+  area: "user",
   login: vi.fn(),
   loginWithGoogle: vi.fn(),
   logout: vi.fn(),

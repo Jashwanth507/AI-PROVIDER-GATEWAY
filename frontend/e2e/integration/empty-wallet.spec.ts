@@ -42,8 +42,8 @@ test("empty wallet returns 402 and the playground offers a top-up", async ({ pag
 
   try {
     await login(page, USERS.second, PASSWORDS.second);
-    await connectApiKey(page, keys.second_api_key);
     await page.getByRole("link", { name: "Playground" }).click();
+    await connectApiKey(page, keys.second_api_key);
     await page.getByLabel("Stream the response (SSE)").uncheck();
     await page.getByRole("button", { name: "Send request" }).click();
     await expect(page.getByText("Request failed")).toBeVisible({ timeout: 30_000 });
