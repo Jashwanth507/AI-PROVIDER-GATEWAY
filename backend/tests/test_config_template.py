@@ -57,3 +57,14 @@ def test_env_example_has_no_secret_values() -> None:
         for var in secret_vars:
             if stripped.startswith(f"{var}="):
                 assert stripped == f"{var}=", f"{var} must be empty in .env.example"
+
+
+def test_dockerfile_runs_as_non_root() -> None:
+    dockerfile = (ENV_EXAMPLE.parent / "Dockerfile").read_text(encoding="utf-8")
+    user_lines = [
+        line.strip()
+        for line in dockerfile.splitlines()
+        if line.strip().upper().startswith("USER ")
+    ]
+    assert user_lines, "Dockerfile has no USER directive (container would run as root)"
+    assert user_lines[-1].upper() != "USER ROOT"
