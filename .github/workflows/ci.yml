@@ -30,9 +30,8 @@ jobs:
         run: python -m pytest -p no:cacheprovider -q
 
   postgres-concurrency:
-    # Manual/opt-in: requires a disposable PostgreSQL service. Never point
-    # WALLET_TEST_DATABASE_URL at production.
-    if: github.event_name == 'workflow_dispatch'
+    # Runs on every push/PR against the throwaway PostgreSQL service below.
+    # Never point WALLET_TEST_DATABASE_URL at production.
     runs-on: ubuntu-latest
     services:
       postgres:
