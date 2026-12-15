@@ -8,8 +8,12 @@ from decimal import Decimal
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.auth.context import ApiKeyContext, UserContext
-from app.auth.dependencies import get_api_key_context, require_super_admin
+from app.auth.context import UserContext
+from app.auth.dependencies import (
+    TenantIdentity,
+    get_tenant_identity,
+    require_super_admin,
+)
 from app.db.session import get_db
 from app.models import ApiRequest, Transaction, TransactionType, Wallet
 from app.schemas.wallet import (
@@ -97,7 +101,7 @@ def _price_out(price) -> AdminPriceOut:
 
 @public_router.get("/wallet", response_model=WalletOut, summary="Current tenant wallet")
 def get_my_wallet(
-    context: ApiKeyContext = Depends(get_api_key_context),
+    context: TenantIdentity = Depends(get_tenant_identity),
     db: Session = Depends(get_db),
 ) -> WalletOut:
     try:
@@ -115,7 +119,7 @@ def get_my_wallet(
 def list_my_transactions(
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
-    context: ApiKeyContext = Depends(get_api_key_context),
+    context: TenantIdentity = Depends(get_tenant_identity),
     db: Session = Depends(get_db),
 ) -> WalletTransactionList:
     transactions = wallet_service.list_transactions(
@@ -136,7 +140,7 @@ def list_my_transactions(
 def list_my_reservations(
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
-    context: ApiKeyContext = Depends(get_api_key_context),
+    context: TenantIdentity = Depends(get_tenant_identity),
     db: Session = Depends(get_db),
 ) -> WalletTransactionList:
     transactions = wallet_service.list_transactions(

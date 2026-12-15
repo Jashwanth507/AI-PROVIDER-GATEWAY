@@ -41,11 +41,11 @@ export default function App() {
 
       <Route element={<ProtectedRoute />}>
         <Route element={<UserLayout />}>
-          <Route index element={gated(<UserDashboardPage />)} />
+          <Route index element={<UserDashboardPage />} />
           <Route path="keys" element={<ApiKeysPage />} />
           <Route path="models" element={gated(<ModelsPage />)} />
           <Route path="playground" element={gated(<PlaygroundPage />)} />
-          <Route path="billing" element={gated(<BillingPage />)} />
+          <Route path="billing" element={<BillingPage />} />
           <Route path="usage" element={gated(<UsagePage />)} />
           <Route path="requests/:requestId" element={gated(<RequestDetailPage />)} />
           <Route path="webhooks" element={<UserWebhooksPage />} />

@@ -1,16 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { apiRequest, type WalletOut } from "@/api/client";
-import { useApiKey } from "@/auth/api-key-context";
 import { useAuth } from "@/auth/auth-context";
 
+/** Wallet reads accept the dashboard JWT (and API keys for SDK clients). */
 export function useWallet() {
   const { status } = useAuth();
-  const { apiKey } = useApiKey();
   return useQuery({
-    queryKey: ["wallet", Boolean(apiKey)],
-    queryFn: () => apiRequest<WalletOut>("/v1/wallet", { token: apiKey }),
-    enabled: status === "authenticated" && Boolean(apiKey),
+    queryKey: ["wallet"],
+    queryFn: () => apiRequest<WalletOut>("/v1/wallet"),
+    enabled: status === "authenticated",
     staleTime: 30_000,
   });
 }

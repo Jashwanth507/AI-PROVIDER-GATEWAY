@@ -63,9 +63,35 @@ $env:APP_ENV="development"
 .\.venv\Scripts\python scripts\seed_dev_data.py --yes
 ```
 
-Demo logins (local development only): `admin@example.com` (super admin) and
-`dev@example.com` (developer) with password `DevPassword123!`. The seeded
-gateway API key is written to the gitignored `backend/.dev-seed.json`.
+Demo logins (local development only): see the table below.
+
+## Demo logins & the playground key
+
+After running the seed script:
+
+| Role | Email | Password | Tenant |
+|---|---|---|---|
+| Super admin | `admin@example.com` | `DevPassword123!` | Demo Tenant |
+| Developer | `dev@example.com` | `DevPassword123!` | Demo Tenant |
+| Developer (2nd tenant) | `second@example.com` | `DevPassword123!` | Second Tenant |
+
+These are local development credentials only. The seeded gateway API keys are
+written to the gitignored `backend/.dev-seed.json` (never printed or committed).
+
+**How the playground key works**
+
+- Wallet, billing and dashboard reads use your logged-in **JWT**.
+- The **Playground**, Models, Usage and request inspection call `/v1/*`
+  generation endpoints, which require a gateway **API key**.
+- In the Playground, click **"Create a temporary key"**: the UI calls
+  `POST /api-keys` with your JWT and creates a 24-hour key named
+  `playground-<timestamp>` with `models:read` + `gateway:invoke`, then connects
+  it to the session. It is kept in memory only (never localStorage) and is
+  cleared on reload.
+- You can also paste an existing `aig_live_…` key. Keys are stored hashed
+  server-side and can never be displayed again.
+- Revoke temporary keys anytime under **API Keys**.
+- A full evaluator walkthrough is in `EVALUATION_GUIDE.md`.
 
 ### Frontend
 

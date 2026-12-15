@@ -3,6 +3,7 @@
 import ipaddress
 import logging
 import uuid
+from dataclasses import dataclass
 from datetime import datetime, timezone
 
 from fastapi import Depends, HTTPException, status
@@ -241,3 +242,39 @@ def require_super_admin(
             detail="Super administrator access required",
         )
     return context
+
+
+@dataclass(frozen=True)
+class TenantIdentity:
+    """Tenant resolved from either a dashboard JWT or a gateway API key."""
+
+    tenant_id: uuid.UUID
+    user_id: uuid.UUID | None
+    api_key_id: uuid.UUID | None
+    scopes: frozenset[str] = frozenset()
+
+
+def get_tenant_identity(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+) -> TenantIdentity:
+    """Dual auth for tenant read endpoints used by both UI and SDK clients.
+
+    Gateway generation endpoints keep requiring API keys; wallet reads accept
+    the dashboard JWT as well so the logged-in UI does not need a key.
+    """
+    token = _bearer_token(credentials)
+    if token.startswith("aig_live_"):
+        context = get_api_key_context(credentials, db)
+        return TenantIdentity(
+            tenant_id=context.tenant_id,
+            user_id=context.user_id,
+            api_key_id=context.api_key_id,
+            scopes=context.scopes,
+        )
+    context = get_current_user(credentials, db)
+    return TenantIdentity(
+        tenant_id=context.tenant_id,
+        user_id=context.user_id,
+        api_key_id=None,
+    )
