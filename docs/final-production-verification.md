@@ -191,3 +191,27 @@ No fake tokens were used and no authentication was disabled. Email/password logi
    (never the client secret).
 3. Allow popups for localhost:5173, hard-refresh, retry. Send me the `[GSI_LOGGER]`
    console line if it still fails.
+
+## Master production-blocker pass (2026-12-16) - phase status at context limit
+
+| Phase | Status | Notes |
+|---|---|---|
+| 1. Repository/environment audit | **DONE** | Remote `Jashwanth507/AI-PROVIDER-GATEWAY`, branch main; configs inspected |
+| 2. Vercel Deployment Protection | **BLOCKED (manual)** | Frontend serves Vercel's login page |
+| 3. Vercel environment (VITE_API_BASE_URL, VITE_GOOGLE_CLIENT_ID) | **BLOCKED (manual)** | Not inspectable from here; code reads these vars only |
+| 4. Render CORS | **FAIL (config)** / code **PASS** | Code supports `CORS_ORIGINS` + `CORS_ORIGIN_REGEX` (tested); live preflight from the Vercel origin returns 400 |
+| 5. Auth rate limiting (429) | **INVESTIGATED** | Per-IP auth bucket, `RATE_LIMIT_AUTH_PER_MINUTE` (default 60/min); production 429 came from the shared egress IP; no code defect proven; configurable via env |
+| 6. Automatic refresh in the SPA | **FAIL / not implemented** | Backend refresh rotation is implemented and tested; the SPA does not yet consume `/auth/refresh` automatically |
+| 7. Upstash Redis rotation | **BLOCKED (approval)** | Credential appeared in git history; rotate in Upstash, then update Render |
+| 8. Google OAuth | **BLOCKED (console)** | Google rejects client/origin (`invalid_client`, origin not allowed) |
+| 9. Backend/Supabase health | **PASS** | `/health/ready` 200, production, database ok |
+| 10. Production E2E | **BLOCKED** | Needs phases 2-4 |
+| 11. Regression suites | **PASS (local)** | Backend 421 passed/16 skipped; Frontend 72 passed; tsc/eslint/build OK; Playwright 17 passed (earlier full run) |
+| 12. Deployment | **BLOCKED** | Manual dashboard steps pending |
+
+### Remaining manual actions (in order)
+1. Vercel: disable Deployment Protection; set `VITE_API_BASE_URL` and `VITE_GOOGLE_CLIENT_ID`; redeploy.
+2. Render: set `CORS_ORIGINS`, `CORS_ORIGIN_REGEX`, `REFRESH_COOKIE_SECURE=true`; redeploy.
+3. Rotate Upstash credentials; update `REDIS_URL` on Render.
+4. Google Cloud Console: authorized JavaScript origins.
+5. Resume in a fresh session for production E2E verification (frontend and backend URLs above).
