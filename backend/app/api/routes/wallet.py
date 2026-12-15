@@ -23,6 +23,7 @@ from app.schemas.wallet import (
     WalletTransactionOut,
 )
 from app.services import pricing as pricing_service
+from app.services import audit as audit_service
 from app.services import wallet as wallet_service
 from app.services.wallet import InsufficientBalance, WalletInactive, WalletNotFound
 
@@ -236,6 +237,20 @@ def admin_credit_wallet(
         raise HTTPException(status_code=404, detail="Wallet not found") from exc
     except WalletInactive as exc:
         raise HTTPException(status_code=409, detail="Wallet is not active") from exc
+    audit_service.record_audit(
+        db,
+        actor=admin,
+        action="wallet.credit",
+        target_type="wallet",
+        target_id=str(tenant_id),
+        after={
+            "amount": str(payload.amount),
+            "reason": payload.reason,
+            "operation_id": payload.operation_id,
+            "transaction_id": str(transaction.id),
+        },
+    )
+    db.commit()
     return _transaction_out(transaction)
 
 
@@ -268,6 +283,20 @@ def admin_adjust_wallet(
         raise HTTPException(
             status_code=409, detail="Adjustment exceeds available balance"
         ) from exc
+    audit_service.record_audit(
+        db,
+        actor=admin,
+        action="wallet.adjustment",
+        target_type="wallet",
+        target_id=str(tenant_id),
+        after={
+            "amount": str(payload.amount),
+            "reason": payload.reason,
+            "operation_id": payload.operation_id,
+            "transaction_id": str(transaction.id),
+        },
+    )
+    db.commit()
     return _transaction_out(transaction)
 
 
@@ -279,7 +308,7 @@ def admin_adjust_wallet(
 )
 def admin_create_price(
     payload: AdminPriceCreateRequest,
-    _: UserContext = Depends(require_super_admin),
+    admin: UserContext = Depends(require_super_admin),
     db: Session = Depends(get_db),
 ) -> AdminPriceOut:
     try:
@@ -295,6 +324,20 @@ def admin_create_price(
         )
     except pricing_service.PricingModelNotFound as exc:
         raise HTTPException(status_code=404, detail="Model not found") from exc
+    audit_service.record_audit(
+        db,
+        actor=admin,
+        action="pricing.configure",
+        target_type="model",
+        target_id=str(payload.model_id),
+        after={
+            "currency": price.currency,
+            "input_price_per_million": str(price.input_price_per_million),
+            "output_price_per_million": str(price.output_price_per_million),
+            "version": price.version,
+        },
+    )
+    db.commit()
     return _price_out(price)
 
 

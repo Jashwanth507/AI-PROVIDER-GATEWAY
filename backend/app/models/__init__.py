@@ -6,6 +6,7 @@ what Alembic and the test schema fixture rely on.
 
 from app.models.api_key import ApiKey
 from app.models.api_request import ApiRequest
+from app.models.audit_log import AuditLog
 from app.models.enums import (
     PaymentStatus,
     ProviderStatus,
@@ -22,6 +23,7 @@ from app.models.model_price import ModelPrice
 from app.models.payment import PaymentOrder, PaymentWebhookEvent
 from app.models.provider import Provider
 from app.models.routing_rule import RoutingRule
+from app.models.routing_config import RoutingConfig
 from app.models.tenant import Tenant
 from app.models.transaction import Transaction
 from app.models.usage_record import UsageRecord
@@ -32,6 +34,7 @@ from app.models.webhook import TenantWebhook, WebhookDelivery
 __all__ = [
     "ApiKey",
     "ApiRequest",
+    "AuditLog",
     "Model",
     "ModelPrice",
     "PaymentOrder",
@@ -40,6 +43,7 @@ __all__ = [
     "Provider",
     "ProviderStatus",
     "RoutingRule",
+    "RoutingConfig",
     "RoutingStrategy",
     "Tenant",
     "TenantStatus",

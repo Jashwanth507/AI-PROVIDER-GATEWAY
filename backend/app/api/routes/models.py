@@ -24,6 +24,7 @@ from app.schemas.catalogue import (
     SyncResponseOut,
 )
 from app.services import catalogue as catalogue_service
+from app.services import audit as audit_service
 from app.services.catalogue import (
     ModelAlreadyExistsError,
     ModelNotFoundError,
@@ -113,7 +114,7 @@ def admin_list_models(
 )
 def admin_create_model(
     payload: AdminModelCreate,
-    _: UserContext = Depends(require_super_admin),
+    admin: UserContext = Depends(require_super_admin),
     db: Session = Depends(get_db),
 ) -> ModelOut:
     try:
@@ -129,6 +130,19 @@ def admin_create_model(
             status_code=status.HTTP_409_CONFLICT,
             detail="Model already exists for this provider",
         ) from exc
+    audit_service.record_audit(
+        db,
+        actor=admin,
+        action="model.create",
+        target_type="model",
+        target_id=str(model.id),
+        after={
+            "model_name": model.model_name,
+            "provider_id": str(model.provider_id),
+            "is_active": model.is_active,
+        },
+    )
+    db.commit()
     return _model_out(model)
 
 
@@ -140,9 +154,16 @@ def admin_create_model(
 def admin_update_model(
     model_id: uuid.UUID,
     payload: AdminModelUpdate,
-    _: UserContext = Depends(require_super_admin),
+    admin: UserContext = Depends(require_super_admin),
     db: Session = Depends(get_db),
 ) -> ModelOut:
+    changes = payload.model_dump(exclude_unset=True)
+    existing = db.get(Model, model_id)
+    before = (
+        {field: str(getattr(existing, field)) for field in changes}
+        if existing is not None
+        else None
+    )
     try:
         model = catalogue_service.update_catalogue_model(
             db, model_id, payload.model_dump(exclude_unset=True)
@@ -156,6 +177,16 @@ def admin_update_model(
             status_code=status.HTTP_409_CONFLICT,
             detail="Model update violates a catalogue constraint",
         ) from exc
+    audit_service.record_audit(
+        db,
+        actor=admin,
+        action="model.update",
+        target_type="model",
+        target_id=str(model.id),
+        before=before,
+        after={field: str(getattr(model, field)) for field in changes},
+    )
+    db.commit()
     return _model_out(model)
 
 
@@ -180,7 +211,7 @@ def admin_list_providers(
     summary="Synchronize provider catalogues",
 )
 async def admin_sync_providers(
-    _: UserContext = Depends(require_super_admin),
+    admin: UserContext = Depends(require_super_admin),
     db: Session = Depends(get_db),
     top_billing: TopBillingClient = Depends(get_top_billing_client),
     gemini: GeminiProvider = Depends(get_gemini_provider),
@@ -188,6 +219,15 @@ async def admin_sync_providers(
     reports = await catalogue_service.sync_all_catalogues(
         db, top_billing=top_billing, gemini=gemini
     )
+    audit_service.record_audit(
+        db,
+        actor=admin,
+        action="provider.sync",
+        target_type="provider",
+        target_id="all",
+        after={"reports": [str(report.__dict__) for report in reports][:20]},
+    )
+    db.commit()
     return SyncResponseOut(
         results=[SyncReportOut(**report.__dict__) for report in reports]
     )

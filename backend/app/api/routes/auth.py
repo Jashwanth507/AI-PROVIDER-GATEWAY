@@ -10,11 +10,14 @@ from app.auth.service import (
     register_tenant_owner,
 )
 from app.auth.tokens import create_access_token
+from app.auth.passwords import hash_password, verify_password
 from app.core.config import settings
 from app.db.session import get_db
 from app.models import User
 from app.schemas.auth import (
+    ChangePasswordRequest,
     LoginRequest,
+    ProfileUpdateRequest,
     RegisterRequest,
     TokenResponse,
     UserResponse,
@@ -104,3 +107,57 @@ def me(
             headers={"WWW-Authenticate": "Bearer"},
         )
     return user
+
+
+@router.patch(
+    "/me",
+    response_model=UserResponse,
+    summary="Update your profile name",
+)
+def update_me(
+    payload: ProfileUpdateRequest,
+    context: UserContext = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> User:
+    user = db.get(User, context.user_id)
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or missing credentials",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    user.full_name = payload.name
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+@router.post(
+    "/change-password",
+    summary="Change your password (current password required)",
+)
+def change_password(
+    payload: ChangePasswordRequest,
+    context: UserContext = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    user = db.get(User, context.user_id)
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or missing credentials",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    if not verify_password(payload.current_password, user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Current password is incorrect",
+        )
+    if payload.current_password == payload.new_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="New password must be different from the current one",
+        )
+    user.password_hash = hash_password(payload.new_password)
+    db.commit()
+    return {"detail": "Password updated"}

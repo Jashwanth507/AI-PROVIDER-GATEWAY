@@ -222,6 +222,42 @@ class RoutingEngine:
                 )
             )
 
+        # Platform routing config (admin console): provider order overrides
+        # rule/provider priority, and the default strategy applies only to
+        # candidates without an explicit routing rule.
+        from dataclasses import replace as _replace
+
+        from app.services.routing_config import get_or_create_config
+
+        routing_config = get_or_create_config(self._session)
+        if routing_config.enabled and candidates:
+            order = (routing_config.provider_order or {}).get(requested_model) or []
+            if order:
+                positions = {
+                    str(provider_id): index
+                    for index, provider_id in enumerate(order)
+                }
+                candidates = [
+                    _replace(candidate, rule_priority=positions[str(candidate.provider.id)])
+                    if str(candidate.provider.id) in positions
+                    else candidate
+                    for candidate in candidates
+                ]
+            if routing_config.default_strategy in (
+                "priority",
+                "cheapest",
+                "fallback",
+            ):
+                strategy_override = RoutingStrategy(
+                    routing_config.default_strategy
+                )
+                candidates = [
+                    _replace(candidate, strategy=strategy_override)
+                    if (candidate.model.id, candidate.provider.id) not in rule_map
+                    else candidate
+                    for candidate in candidates
+                ]
+
         # An explicit rule pins the provider: if the pinned provider is
         # unavailable/ineligible, fail closed instead of silently routing
         # to an unrelated provider — even when other candidates exist.
