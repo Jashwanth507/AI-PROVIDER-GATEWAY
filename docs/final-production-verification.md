@@ -1,0 +1,115 @@
+# Final Production Verification
+
+Date: 2026-12-15 · Commit: `fb16c18` (this document adds one commit)
+Statuses used: **PASS · FAIL · BLOCKED · NOT TESTED**
+
+- Frontend website: https://ai-provider-gateway-lz12rk7pk-231501506-6906s-projects.vercel.app
+- Backend API: https://ai-provider-gateway-1.onrender.com
+- Backend health: https://ai-provider-gateway-1.onrender.com/health/ready
+- API docs: https://ai-provider-gateway-1.onrender.com/docs
+
+## Deployment status
+
+| Component | Status | Evidence |
+|---|---|---|
+| Render backend | **PASS** | HTTP 200 on `/health/live` and `/health/ready`, `"environment":"production"`, database ok |
+| Vercel frontend | **FAIL** | HTTP 200, but the page title is **"Login - Vercel"**: Deployment Protection (Vercel Authentication) is still enabled, so the public app is not reachable |
+
+## Health checks
+
+`/health/live` → 200 · `/health/ready` → 200 (`database: ok`, `configuration: ok`,
+`circuit_breakers: ok`).
+
+## CORS verification
+
+| Check | Status | Evidence |
+|---|---|---|
+| Preflight from the Vercel origin | **FAIL** | `OPTIONS /auth/login` → **400** (no `Access-Control-Allow-Origin`) |
+| Foreign origin rejected | **PASS** | `https://evil.example.com` → 400 |
+| Wildcard + credentials | **PASS** | Code review: wildcard forces `allow_credentials=false` |
+
+Root cause: Render has not been given `CORS_ORIGINS` (with the Vercel origin) or
+`CORS_ORIGIN_REGEX`. The code supports both and is tested
+(`test_cors_origin_regex_allows_vercel_previews`).
+
+## Authentication verification
+
+| Check | Status | Evidence |
+|---|---|---|
+| Register validation (no account created) | **BLOCKED** | Production returned **429** (auth IP rate limit on the shared egress IP) |
+| Login with unknown user | **BLOCKED** | 429 for the same reason; earlier local runs returned the generic 401 |
+| Google sign-in | **NOT TESTED** | Requires browser interaction + authorized origin |
+| Cross-origin cookie flow | **BLOCKED** | Depends on CORS and a real account |
+
+No production account was created (forbidden by the safety rules).
+
+## Admin security verification
+
+| Check | Status | Evidence |
+|---|---|---|
+| `/admin/users` without a token | **PASS** | 401 |
+| Normal user receives 403 | **BLOCKED** | Needs an authenticated non-admin account |
+
+## Provider integration status
+
+| Check | Status | Evidence |
+|---|---|---|
+| Top Billing credentials reachable | **PASS (server-side)** | `/v1/public/models` returns 200 from Render |
+| Live provider call | **NOT TESTED** | No paid calls without your explicit approval |
+
+## API gateway functionality
+
+| Check | Status | Evidence |
+|---|---|---|
+| Gateway requires API key | **PASS** | `/v1/chat/completions` without a key → 401 |
+| Key creation / routing / request tracking / analytics | **BLOCKED** | All need a signed-in account (creation forbidden) |
+
+## Billing and wallet
+
+| Check | Status | Evidence |
+|---|---|---|
+| Top-up endpoint gated | **PASS** | Unauthenticated `POST /v1/wallet/topups` → 401 |
+| Razorpay safely disabled | **PASS** | Backend logs: "Razorpay payments are not configured"; no charge path reachable |
+| Wallet / ledger / balance changes | **BLOCKED** | No account; production balances must not be modified |
+
+## Automated test results (last run at `83a7c25`; `fb16c18` is docs-only)
+
+| Suite | Status | Result |
+|---|---|---|
+| Backend pytest | **PASS** | 421 passed, 16 skipped, 2 warnings |
+| Frontend Vitest | **PASS** | 72 passed (11 files) |
+| TypeScript | **PASS** | 0 errors |
+| ESLint | **PASS** | 0 problems |
+| Production build | **PASS** | `npm run build` OK |
+
+## Security findings
+
+1. **Deployment Protection enabled** on Vercel (public app hidden behind Vercel login).
+2. **CORS rejects the Vercel origin** on Render.
+3. `openapi.json` secret scan: **0 hits** (PASS) — no keys/passwords/JWT material in public responses.
+4. No `.env` files tracked in git; `.gitignore` covers env files, secrets, backups and dumps.
+5. Earlier finding (still action-required): an Upstash `REDIS_URL` was once committed
+   to git history. It was removed from the tip, but the credential should be rotated.
+
+## Remaining limitations
+
+- Frontend not publicly accessible (Deployment Protection).
+- No CORS for the production frontend origin.
+- Auth flows could not be exercised in production (rate limit + no test accounts).
+- No live provider/billing test was run in production (requires approval and would spend credits).
+- Render free tier cold start (~50 s).
+
+## Final production readiness assessment
+
+**NOT production-ready yet.** Backend health is **PASS**, but the frontend is not publicly
+accessible and CORS for the frontend origin **FAILS**; authentication, gateway and billing
+flows remain **BLOCKED** until those two configuration items are fixed and a safe test
+account policy is agreed.
+
+### Exact manual steps to unblock
+
+1. **Vercel** → Project → Settings → Deployment Protection → disable *Vercel Authentication*.
+2. **Vercel** → Settings → Environment Variables → `VITE_API_BASE_URL=https://ai-provider-gateway-1.onrender.com` (Production + Preview) → redeploy.
+3. **Render** → Environment → `CORS_ORIGINS=https://ai-provider-gateway-lz12rk7pk-231501506-6906s-projects.vercel.app,http://localhost:5173`, `CORS_ORIGIN_REGEX=https://ai-provider-gateway-.*\.vercel\.app`, `REFRESH_COOKIE_SECURE=true` → Manual Deploy.
+4. Rotate the Upstash Redis password.
+5. Tell me when done and I will re-run the preflight and the browser E2E.
