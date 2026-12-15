@@ -540,3 +540,39 @@ def test_alert_payload_shaping_for_chat_receivers(
     finally:
         alerting_service.dispatcher.transport = None
         alerting_service.dispatcher.clear()
+
+def test_cors_origin_regex_allows_vercel_previews() -> None:
+    """The configured regex pattern admits this project's Vercel previews."""
+    from fastapi import FastAPI
+    from fastapi.middleware.cors import CORSMiddleware
+    from fastapi.testclient import TestClient
+
+    preview = "https://ai-provider-gateway-lz12rk7pk-231501506-6906s-projects.vercel.app"
+    regex_app = FastAPI()
+    regex_app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["http://localhost:5173"],
+        allow_origin_regex=r"https://ai-provider-gateway-.*\.vercel\.app",
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    @regex_app.get("/ping")
+    def ping() -> dict:
+        return {"ok": True}
+
+    client = TestClient(regex_app)
+    allowed = client.options(
+        "/ping",
+        headers={"Origin": preview, "Access-Control-Request-Method": "GET"},
+    )
+    assert allowed.status_code == 200
+    assert allowed.headers["access-control-allow-origin"] == preview
+    assert allowed.headers["access-control-allow-credentials"] == "true"
+
+    denied = client.options(
+        "/ping",
+        headers={"Origin": "https://evil.example.com", "Access-Control-Request-Method": "GET"},
+    )
+    assert denied.status_code == 400

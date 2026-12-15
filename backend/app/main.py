@@ -98,6 +98,7 @@ def create_app() -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=origins,
+        allow_origin_regex=settings.cors_origin_regex.strip() or None,
         # Wildcard origins and credentials are incompatible per the CORS spec.
         allow_credentials=not allow_all_origins,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],

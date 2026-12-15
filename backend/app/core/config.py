@@ -68,8 +68,11 @@ class Settings(BaseSettings):
     api_v1_prefix: str = "/v1"
     max_request_body_bytes: int = 1_048_576
 
-    # CORS: comma-separated origins, or "*" to allow all.
+    # CORS: comma-separated exact origins, or "*" to allow all.
     cors_origins: str = "http://localhost:5173,http://localhost:3000"
+    # Optional regex for additional origins (e.g. all Vercel previews):
+    # https://ai-provider-gateway-.*\.vercel\.app
+    cors_origin_regex: str = ""
 
     # Supabase PostgreSQL connection. Credentials are assembled into a
     # SQLAlchemy URL with URL.create(), which escapes special characters

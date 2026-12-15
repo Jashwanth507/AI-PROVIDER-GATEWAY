@@ -250,3 +250,18 @@ def test_max_completion_tokens_cap(monkeypatch: pytest.MonkeyPatch) -> None:
         _capped_max_tokens(101)
     assert excinfo.value.status_code == 400
     assert excinfo.value.param == "max_completion_tokens"
+
+def test_refresh_cookie_is_cross_site_when_secure(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """SameSite=None; Secure is required for Vercel -> Render cross-site."""
+    monkeypatch.setattr(settings, "refresh_cookie_secure", True)
+    assert register(client, email="cookie@example.com").status_code == 201
+    response = client.post(
+        "/auth/login", json={"email": "cookie@example.com", "password": DEFAULT_PASSWORD}
+    )
+    assert response.status_code == 200
+    cookie = response.headers.get("set-cookie", "").lower()
+    assert "samesite=none" in cookie
+    assert "secure" in cookie
+    assert "httponly" in cookie

@@ -19,10 +19,10 @@ export type TokenResponse = Schemas["TokenResponse"];
 export type LoginRequest = Schemas["LoginRequest"];
 
 const configuredBase = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "";
-// Production builds must configure VITE_API_BASE_URL; the loopback default
-// only exists for the local dev server and tests.
+// Production builds never fall back to localhost.
+const PRODUCTION_API_FALLBACK = "https://ai-provider-gateway-1.onrender.com";
 export const API_BASE_URL: string = (
-  configuredBase || (import.meta.env.DEV ? "http://127.0.0.1:8000" : "")
+  configuredBase || (import.meta.env.DEV ? "http://127.0.0.1:8000" : PRODUCTION_API_FALLBACK)
 ).replace(/\/$/, "");
 
 let authToken: string | null = null;

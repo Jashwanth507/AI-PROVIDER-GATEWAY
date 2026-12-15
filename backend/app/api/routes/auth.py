@@ -66,7 +66,9 @@ def _set_refresh_cookie(response: Response, raw: str) -> None:
         max_age=settings.refresh_token_expire_days * 86400,
         httponly=True,
         secure=settings.refresh_cookie_secure,
-        samesite="lax",
+        # Cross-site (Vercel frontend → Render API) requires SameSite=None
+        # together with Secure; same-site local dev keeps Lax.
+        samesite="none" if settings.refresh_cookie_secure else "lax",
         path="/auth",
     )
 
