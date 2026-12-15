@@ -170,4 +170,17 @@ hosting not chosen. Production DB was not modified (read-only snapshot only).
 
 ## Fixes Applied
 
-(filled in Phase 2)
+| ID | Severity | Fix | Proof (test) | Commit | Result |
+|---|---|---|---|---|---|
+| F-01 | Medium | Added `x-api-key` to CORS `allow_headers` (`backend/app/main.py`) | `test_cors_preflight_allows_x_api_key_header` — fails with the fix reverted, passes with it | `2ae4726` | FIXED |
+| F-02 | Medium | Added RLS policies for `payments`, `tenant_webhooks`, `webhook_deliveries`; documented platform-internal exclusions (`backend/sql/rls_policies.sql`) | `tests/test_rls_policies.py` (3 tests) — drift guard fails on the pre-fix file | `dbf2f42` | FIXED |
+| F-03 | Low | Documented all 61 settings in `.env.example`; replaced real Supabase host/project ref with placeholders | `tests/test_config_template.py` (coverage + placeholder + no-secret tests) | `517e9a7` | FIXED |
+| F-04 | Low | Updated README frontend note and stale deployment-readiness rows 17–20; updated head reference | Verified by grep: 0 stale claims remain | `4c850c0` | FIXED |
+| F-05 | Low | Dockerfile now creates and switches to unprivileged `appuser`; file ownership set | `test_dockerfile_runs_as_non_root` (build itself unverified: no Docker here) | `cdef858` | FIXED (build unverified) |
+| F-06 | Info | None | Noted: optimistic `store_up` until first Redis operation | — | ACCEPTED (by design) |
+| F-07 | Info | None | Missing admin screens documented in `docs/frontend-api-contract.md` §6 | — | DOCUMENTED |
+| F-08 | Info | None | Tooling note: use `app.openapi()` for route enumeration | — | ACCEPTED |
+
+Full suite after every fix: 381 → 382 (F-01) → 385 (F-02) → 388 (F-03)
+→ 389 (F-05); 0 failed, 16 skipped (opt-in only) at each step. F-04 is
+docs-only. No test was deleted, skipped or weakened; no regression occurred.
