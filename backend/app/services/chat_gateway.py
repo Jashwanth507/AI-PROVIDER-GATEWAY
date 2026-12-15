@@ -693,6 +693,39 @@ async def handle_chat_completion(
     )
 
     reservation_id = reservation.id
+    usage_recorded = False
+    if usage is not None:
+        # Trusted upstream usage is persisted BEFORE settlement (own
+        # transaction): reconciliation always has real token data even when
+        # settlement fails below.
+        try:
+            _record_usage_row(
+                db,
+                context=context,
+                gateway_request_id=gateway_request_id,
+                served_model=provider_response.model,
+                provider_name=provider_response.provider,
+                upstream_request_id=provider_response.upstream_request_id,
+                usage=usage,
+                input_cost=input_cost,
+                output_cost=output_cost,
+                total_cost=total_cost,
+                provider_input_cost=provider_input_cost,
+                provider_output_cost=provider_output_cost,
+                provider_total_cost=provider_total_cost,
+                currency=price.currency,
+                pricing_version=price.version,
+            )
+            usage_recorded = True
+        except SQLAlchemyError:
+            # Non-fatal: the transactional write below retries and, if it
+            # still fails, the request is parked without a settlement.
+            db.rollback()
+            logger.exception(
+                "Could not persist usage before settlement for %s",
+                gateway_request_id,
+            )
+
     try:
         if usage is not None:
             # Pending wallet/ledger changes; committed with the rows below.
@@ -706,7 +739,7 @@ async def handle_chat_completion(
             )
             billing_status = "settled"
             developer_charge = total_cost
-        usage_recorded = _record_successful_request(
+        recorded = _record_successful_request(
             db,
             context=context,
             gateway_request_id=gateway_request_id,
@@ -714,7 +747,7 @@ async def handle_chat_completion(
             served_model=provider_response.model,
             provider_name=provider_response.provider,
             upstream_request_id=provider_response.upstream_request_id,
-            usage=usage,
+            usage=None if usage_recorded else usage,
             latency_ms=latency_ms,
             routing_metadata=route_result.metadata(),
             billing_status=billing_status,
@@ -731,6 +764,38 @@ async def handle_chat_completion(
             provider_input_cost=provider_input_cost,
             provider_output_cost=provider_output_cost,
             provider_total_cost=provider_total_cost,
+        )
+        usage_recorded = usage_recorded or recorded
+    except SettlementExceedsReservation as exc:
+        db.rollback()
+        shortfall = getattr(exc, "shortfall", None)
+        logger.error(
+            "Settlement shortfall for %s: reserved=%s charge=%s shortfall=%s",
+            gateway_request_id,
+            getattr(exc, "reserved", None),
+            getattr(exc, "charge", None),
+            shortfall,
+        )
+        _record_failed_request(
+            db,
+            context=context,
+            gateway_request_id=gateway_request_id,
+            requested_model=payload.model,
+            provider_name=provider_response.provider,
+            upstream_request_id=provider_response.upstream_request_id,
+            status_code=502,
+            latency_ms=latency_ms,
+            error_type="SettlementShortfall",
+            routing_metadata={
+                **(route_result.metadata() or {}),
+                "settlement_shortfall": str(shortfall),
+                "usage_recorded": usage_recorded,
+            },
+            billing_status="reconciliation_required",
+            reservation_id=reservation_id,
+            served_model=provider_response.model,
+            currency=price.currency,
+            pricing_version=price.version,
         )
     except (WalletError, SQLAlchemyError):
         # Wallet + request/usage writes share one transaction: roll back all.
@@ -808,6 +873,49 @@ def _base_request_row(
         currency=currency,
         pricing_version=pricing_version,
     )
+
+
+def _record_usage_row(
+    db: Session,
+    *,
+    context: ApiKeyContext,
+    gateway_request_id: str,
+    served_model: str | None,
+    provider_name: str | None,
+    upstream_request_id: str | None,
+    usage: Any,
+    input_cost: Any,
+    output_cost: Any,
+    total_cost: Any,
+    provider_input_cost: Any,
+    provider_output_cost: Any,
+    provider_total_cost: Any,
+    currency: str | None,
+    pricing_version: int | None,
+) -> None:
+    """Commit the trusted upstream usage row on its own, before settlement."""
+    db.add(
+        UsageRecord(
+            tenant_id=context.tenant_id,
+            api_key_id=context.api_key_id,
+            provider_name=provider_name,
+            model_name=served_model,
+            request_id=gateway_request_id,
+            upstream_request_id=upstream_request_id,
+            input_tokens=usage.input_tokens,
+            output_tokens=usage.output_tokens,
+            total_tokens=usage.total_tokens,
+            input_cost=input_cost,
+            output_cost=output_cost,
+            total_cost=total_cost,
+            provider_input_cost=provider_input_cost,
+            provider_output_cost=provider_output_cost,
+            provider_total_cost=provider_total_cost,
+            currency=currency,
+            pricing_version=pricing_version,
+        )
+    )
+    db.commit()
 
 
 def _record_failed_request(

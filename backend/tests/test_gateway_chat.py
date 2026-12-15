@@ -797,15 +797,25 @@ def test_spend_cap_rejected_before_provider(
 
 
 def test_spend_warning_header_near_cap(
-    client: TestClient, db_session: Session, upstream: UpstreamStub
+    client: TestClient,
+    db_session: Session,
+    upstream: UpstreamStub,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    from decimal import Decimal as _Decimal
+
     key_data, _ = _developer_credentials(client)
     session = client.db_session  # type: ignore[attr-defined]
     key_row = session.scalar(
         select(ApiKey).where(ApiKey.key_prefix == key_data["key_prefix"])
     )
-    # Cap 0.000650 passes the reservation (0.000552) and lands at 84% of
-    # cap counting the in-flight hold -> warning header on success.
+    # Pin the reservation so this test isolates the warning-header logic from
+    # the (separately tested) reservation buffer formula: cap 0.000650 passes
+    # 0.000552 and lands at 84% counting the in-flight hold.
+    monkeypatch.setattr(
+        "app.services.chat_gateway.calculate_reservation",
+        lambda *args, **kwargs: _Decimal("0.000552"),
+    )
     key_row.daily_spend_cap = Decimal("0.000650")
     session.commit()
 

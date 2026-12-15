@@ -126,16 +126,41 @@ def test_settlement_equal_to_reservation(db_session: Session) -> None:
     assert wallet.reserved_balance == Decimal("0")
 
 
-def test_settlement_cannot_exceed_reservation(db_session: Session) -> None:
+def test_settlement_overrun_charges_available_balance(db_session: Session) -> None:
     tenant, wallet = _wallet_with_balance(db_session)
     reserve(db_session, tenant_id=tenant.id, amount=Decimal("10"), gateway_request_id="gw-1")
 
-    with pytest.raises(SettlementExceedsReservation):
-        settle(db_session, tenant_id=tenant.id, gateway_request_id="gw-1", charge=Decimal("11"))
+    outcome = settle(
+        db_session, tenant_id=tenant.id, gateway_request_id="gw-1", charge=Decimal("11")
+    )
 
     db_session.refresh(wallet)
+    assert outcome.charge == Decimal("11")
+    assert wallet.balance == Decimal("89")
+    assert wallet.reserved_balance == Decimal("0")
+    rows = db_session.scalars(
+        select(Transaction).where(
+            Transaction.reference_id == "gw-1",
+            Transaction.transaction_type == TransactionType.SETTLEMENT,
+        )
+    ).all()
+    assert len(rows) == 1
+    assert rows[0].amount == Decimal("11")
+
+
+def test_settlement_overrun_without_funds_raises(db_session: Session) -> None:
+    tenant, wallet = _wallet_with_balance(db_session)
+    reserve(db_session, tenant_id=tenant.id, amount=Decimal("10"), gateway_request_id="gw-1")
+    wallet.balance = Decimal("10")  # available = 0 after the hold
+    db_session.commit()
+
+    with pytest.raises(SettlementExceedsReservation) as excinfo:
+        settle(db_session, tenant_id=tenant.id, gateway_request_id="gw-1", charge=Decimal("11"))
+
+    assert excinfo.value.shortfall == Decimal("1")
+    db_session.refresh(wallet)
     assert wallet.reserved_balance == Decimal("10")
-    assert wallet.balance == Decimal("100")
+    assert wallet.balance == Decimal("10")
 
 
 def test_release_returns_reserved_funds(db_session: Session) -> None:
@@ -279,10 +304,13 @@ def test_estimate_and_reservation_are_conservative(db_session: Session) -> None:
     )
 
     assert estimated >= len("hello world") // 4
+    from app.core.config import settings as _settings
+
+    buffered_output = int(Decimal("8") * Decimal(str(_settings.reservation_buffer))) + 16
     expected = (
         (
             Decimal(estimated) * Decimal("100")
-            + Decimal("8") * Decimal("200")
+            + Decimal(buffered_output) * Decimal("200")
         )
         / Decimal("1000000")
         * Decimal("1.20")

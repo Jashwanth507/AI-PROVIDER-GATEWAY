@@ -102,6 +102,8 @@ class Settings(BaseSettings):
     signup_credit: Decimal = Decimal("0")
     # Hard cap for max_completion_tokens on gateway requests.
     max_completion_tokens_cap: int = 4096
+    # Reservation headroom multiplier over max_completion_tokens (+16 tokens).
+    reservation_buffer: float = 1.5
     # Public Google OAuth client id (ID-token flow; no client secret).
     # Empty disables "Sign in with Google".
     google_client_id: str = ""

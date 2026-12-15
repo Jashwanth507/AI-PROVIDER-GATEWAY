@@ -220,6 +220,18 @@ def calculate_reservation(
 
     raw = (
         Decimal(estimated_input_tokens) * price.input_price_per_million
-        + Decimal(max_output_tokens) * price.output_price_per_million
+        + Decimal(buffered_output_tokens(max_output_tokens)) * price.output_price_per_million
     ) / TOKENS_PER_MILLION
     return (raw * safety_margin).quantize(MONEY_QUANTUM, rounding=ROUND_HALF_UP)
+
+
+def buffered_output_tokens(max_output_tokens: int) -> int:
+    """Reservation headroom: max_completion_tokens × RESERVATION_BUFFER + 16.
+
+    Providers can exceed the requested cap slightly (observed with Top
+    Billing), so the hold must be larger than the nominal maximum.
+    """
+    from app.core.config import settings
+
+    factor = Decimal(str(settings.reservation_buffer))
+    return int(Decimal(max_output_tokens) * factor) + 16

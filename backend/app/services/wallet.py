@@ -402,16 +402,23 @@ def settle(
         )
 
     reserved = _money(reservation.amount)
-    if charge > reserved:
+    overrun = _money(charge - reserved) if charge > reserved else Decimal("0")
+    if overrun > 0 and _available(wallet) < overrun:
         if commit:
             session.rollback()
-        raise SettlementExceedsReservation(
-            f"Charge {charge} exceeds the reserved amount {reserved}"
+        error = SettlementExceedsReservation(
+            f"Charge {charge} exceeds reserved {reserved} and the available "
+            f"balance cannot cover the {overrun} shortfall"
         )
+        error.charge = charge  # type: ignore[attr-defined]
+        error.reserved = reserved  # type: ignore[attr-defined]
+        error.shortfall = overrun  # type: ignore[attr-defined]
+        raise error
 
     available_before = _available(wallet)
     wallet.balance = _money(wallet.balance - charge)
-    wallet.reserved_balance = _money(wallet.reserved_balance - charge)
+    # Release the whole hold; the overrun (if any) came from available funds.
+    wallet.reserved_balance = _money(wallet.reserved_balance - reserved)
 
     settlement_transaction: Transaction | None = None
     if charge > 0:
@@ -421,7 +428,7 @@ def settle(
             transaction_type=TransactionType.SETTLEMENT,
             amount=charge,
             balance_before=available_before,
-            balance_after=available_before,
+            balance_after=_available(wallet),
             status=TransactionStatus.COMPLETED,
             reference_id=gateway_request_id,
             idempotency_key=settlement_key,
@@ -435,9 +442,6 @@ def settle(
     remaining = _money(reserved - charge)
     release_transaction: Transaction | None = None
     if remaining > 0:
-        wallet.reserved_balance = _money(
-            wallet.reserved_balance - remaining
-        )
         release_transaction = Transaction(
             tenant_id=tenant_id,
             wallet_id=wallet.id,
