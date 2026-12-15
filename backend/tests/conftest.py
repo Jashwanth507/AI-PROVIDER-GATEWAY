@@ -38,6 +38,20 @@ def _disable_rate_limiting(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     limiter.clear()
 
 
+@pytest.fixture(autouse=True)
+def _fake_provider_credentials(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Provider adapters need an API key to be considered eligible.
+
+    CI runners have no backend/.env, so tests must not depend on a
+    developer's real provider keys. Tests that verify unconfigured
+    behavior override these values with monkeypatch themselves.
+    """
+    monkeypatch.setattr(settings, "tb_api_key", SecretStr("test-tb-key-not-real"))
+    monkeypatch.setattr(
+        settings, "gemini_api_key", SecretStr("test-gemini-key-not-real")
+    )
+
+
 @pytest.fixture()
 def client(
     db_session: Session, monkeypatch: pytest.MonkeyPatch
