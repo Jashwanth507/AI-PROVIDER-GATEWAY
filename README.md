@@ -18,7 +18,7 @@ ai-provider-gateway/
 Each part of the project is set up independently:
 
 - **backend** – see `backend/README.md` once the backend is scaffolded
-- **frontend** – see `frontend/README.md` once the frontend is scaffolded
+- **frontend** - planned React + TypeScript dashboards (not yet implemented; the API surface is documented in `docs/frontend-api-contract.md`)
 - **docs** – project documentation lives in `docs/`
 
 ## Development
