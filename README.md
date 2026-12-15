@@ -128,6 +128,22 @@ Evaluator walkthrough: [EVALUATION_GUIDE.md](EVALUATION_GUIDE.md)
 The Render API runs on the free tier: the first request after idling can take
 ~50 seconds (cold start) while the instance spins up; subsequent requests are fast.
 
+### Production verification (2026-12-15)
+
+| Step | Result | Request id | Charge |
+|---|---|---|---|
+| Backend warm-up `GET /health/ready` | **PASS** (200, production, database ok, first attempt) | — | — |
+| Frontend `/login`, `/playground` load | BLOCKED — frontend not deployed (no Vercel URL/token) | — | — |
+| Register → dashboard signup credit | BLOCKED — needs the deployed frontend | — | — |
+| Playground streaming + exact charge → Usage | BLOCKED — needs the deployed frontend | — | — |
+| Invalid key 401 / unaffordable 402 | BLOCKED — needs the deployed frontend | — | — |
+| Admin portal screens + new e2e user | BLOCKED — no `SUPER_ADMIN_EMAIL/PASSWORD` in the local secrets file | — | — |
+| Direct refresh on `/playground`, `/admin` | BLOCKED — needs the deployed frontend | — | — |
+
+The production spec is ready at `frontend/e2e/prod.spec.ts` (excluded from the
+normal run) and runs with `PROD_URL`, `SUPER_ADMIN_EMAIL` and
+`SUPER_ADMIN_PASSWORD` in the environment.
+
 ## Documentation
 
 - `docs/SPEC.md` — buildathon problem statement and requirement status

@@ -2,6 +2,8 @@ import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./e2e",
+  // Production verification is run explicitly (see e2e/prod.spec.ts).
+  testIgnore: ["**/prod.spec.ts"],
   fullyParallel: true,
   retries: 0,
   reporter: [["list"]],
