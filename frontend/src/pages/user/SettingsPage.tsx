@@ -87,7 +87,7 @@ export function SettingsPage() {
       <PageHeader
         title="Settings"
         description="Your profile, password and appearance."
-        crumbs={[{ label: "Dashboard", to: "/" }, { label: "Settings" }]}
+        crumbs={[{ label: "Dashboard", to: "/dashboard" }, { label: "Settings" }]}
       />
 
       <div className="grid gap-4 lg:grid-cols-2">

@@ -373,6 +373,21 @@ def _pricing_currency_error(db: Session, tenant_id, price) -> GatewayError | Non
     return None
 
 
+def _capped_max_tokens(requested: int | None) -> int:
+    """Enforce the configurable max_completion_tokens cap (credit protection)."""
+    value = requested or settings.default_max_completion_tokens
+    cap = max(1, settings.max_completion_tokens_cap)
+    if value > cap:
+        raise GatewayError(
+            400,
+            f"max_completion_tokens exceeds the configured cap of {cap}",
+            error_type="invalid_request_error",
+            code="invalid_request",
+            param="max_completion_tokens",
+        )
+    return value
+
+
 async def handle_chat_completion(
     *,
     db: Session,
@@ -383,9 +398,7 @@ async def handle_chat_completion(
     gateway_request_id: str,
 ) -> GatewayChatOutcome:
     started = time.perf_counter()
-    max_output_tokens = (
-        payload.max_completion_tokens or settings.default_max_completion_tokens
-    )
+    max_output_tokens = _capped_max_tokens(payload.max_completion_tokens)
 
     provider_request = ProviderRequest(
         model=payload.model,
@@ -950,9 +963,7 @@ async def handle_chat_completion_stream(
     usage is written later from an independent short-lived session.
     """
     started = time.perf_counter()
-    max_output_tokens = (
-        payload.max_completion_tokens or settings.default_max_completion_tokens
-    )
+    max_output_tokens = _capped_max_tokens(payload.max_completion_tokens)
 
     provider_request = ProviderRequest(
         model=payload.model,

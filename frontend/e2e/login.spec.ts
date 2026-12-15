@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 // Full authenticated flows require the seeded stack (see README "E2E").
 
 test("unauthenticated visitor is redirected to the login page", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/dashboard");
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 });
@@ -31,5 +31,5 @@ test("theme toggle switches between dark and light mode", async ({ page }) => {
 test("unknown route renders the 404 page", async ({ page }) => {
   await page.goto("/does-not-exist");
   await expect(page.getByText("Page not found")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Go to dashboard" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Go home" })).toBeVisible();
 });

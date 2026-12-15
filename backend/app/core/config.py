@@ -89,7 +89,19 @@ class Settings(BaseSettings):
     #   python -c "import secrets; print(secrets.token_urlsafe(64))"
     jwt_secret: SecretStr = SecretStr("")
     jwt_algorithm: str = "HS256"
-    access_token_expire_minutes: int = 30
+    access_token_expire_minutes: int = 15
+    # Refresh token (httpOnly cookie, rotated on every use, stored hashed).
+    refresh_token_expire_days: int = 7
+    refresh_cookie_name: str = "apg_refresh"
+    refresh_cookie_secure: bool = False  # set true behind HTTPS
+    # Login lockout after repeated failures.
+    login_max_failures: int = 5
+    login_lockout_minutes: int = 15
+    # Wallet credit for a new sign-up (INR). Default 0; set SIGNUP_CREDIT=10
+    # in .env for the product onboarding experience.
+    signup_credit: Decimal = Decimal("0")
+    # Hard cap for max_completion_tokens on gateway requests.
+    max_completion_tokens_cap: int = 4096
     # Public Google OAuth client id (ID-token flow; no client secret).
     # Empty disables "Sign in with Google".
     google_client_id: str = ""

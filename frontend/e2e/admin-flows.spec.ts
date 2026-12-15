@@ -67,7 +67,7 @@ test("playground request is served by the newly preferred provider", async ({ pa
   await page.getByLabel("Email").fill("dev@example.com");
   await page.getByLabel("Password").fill("DevPassword123!");
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page).toHaveURL(/\/$/);
+  await expect(page).toHaveURL(/\/dashboard$/);
 
   await page.goto("/playground");
   await page.getByLabel("API key").fill(devApiKey());

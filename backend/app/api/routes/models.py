@@ -1,8 +1,10 @@
 """Model catalogue endpoints: public listing and super-admin management."""
 
 import uuid
+from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.auth.context import ApiKeyContext, UserContext
@@ -92,6 +94,57 @@ def list_models(
         db, capability=capability, streaming=streaming
     )
     return ModelListResponse(data=[_model_out(model) for model in models])
+
+
+@public_router.get(
+    "/public/models",
+    response_model=ModelListResponse,
+    summary="Public model catalogue for the landing page (no auth)",
+)
+def list_public_models(db: Session = Depends(get_db)) -> ModelListResponse:
+    models = catalogue_service.list_public_catalogue(db)
+    return ModelListResponse(data=[_model_out(model) for model in models])
+
+
+class PublicPriceOut(BaseModel):
+    model_id: uuid.UUID
+    model_name: str
+    display_name: str
+    provider_name: str
+    provider_is_mock: bool
+    currency: str
+    input_price_per_million: Decimal
+    output_price_per_million: Decimal
+
+
+@public_router.get(
+    "/public/pricing",
+    response_model=list[PublicPriceOut],
+    summary="Public active sell prices for the landing page (no auth)",
+)
+def list_public_prices(db: Session = Depends(get_db)) -> list[PublicPriceOut]:
+    from app.services.pricing import get_active_price
+
+    prices: list[PublicPriceOut] = []
+    for model in catalogue_service.list_public_catalogue(db):
+        price = get_active_price(db, model.id)
+        if price is None:
+            continue
+        prices.append(
+            PublicPriceOut(
+                model_id=model.id,
+                model_name=model.model_name,
+                display_name=model.display_name,
+                provider_name=model.provider.name if model.provider else "unknown",
+                provider_is_mock=bool(
+                    model.provider and model.provider.provider_type == "mock"
+                ),
+                currency=price.currency,
+                input_price_per_million=price.input_price_per_million,
+                output_price_per_million=price.output_price_per_million,
+            )
+        )
+    return prices
 
 
 @admin_router.get(

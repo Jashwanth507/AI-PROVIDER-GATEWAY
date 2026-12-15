@@ -5,7 +5,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
-PASSWORD_MIN_LENGTH = 10
+PASSWORD_MIN_LENGTH = 8
 PASSWORD_MAX_LENGTH = 128
 
 
@@ -69,9 +69,9 @@ class ChangePasswordRequest(BaseModel):
 
 
 class GoogleLoginRequest(BaseModel):
-    """ID token (credential) issued by Google Identity Services."""
+    """ID token issued by Google Identity Services."""
 
-    credential: str = Field(min_length=20, max_length=4096)
+    id_token: str = Field(min_length=20, max_length=4096)
 
 
 class TokenResponse(BaseModel):

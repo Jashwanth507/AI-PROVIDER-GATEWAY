@@ -22,6 +22,7 @@ from app.models.model import Model
 from app.models.model_price import ModelPrice
 from app.models.payment import PaymentOrder, PaymentWebhookEvent
 from app.models.provider import Provider
+from app.models.refresh_token import RefreshToken
 from app.models.routing_rule import RoutingRule
 from app.models.routing_config import RoutingConfig
 from app.models.tenant import Tenant
@@ -42,6 +43,7 @@ __all__ = [
     "PaymentWebhookEvent",
     "Provider",
     "ProviderStatus",
+    "RefreshToken",
     "RoutingRule",
     "RoutingConfig",
     "RoutingStrategy",

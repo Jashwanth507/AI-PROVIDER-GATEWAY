@@ -105,3 +105,14 @@ Latest exact counts are in `docs/INTEGRATION_REPORT.md`.
 - Razorpay checkout is unverified without merchant keys (webhook logic is
   mock-verified); hosted deployment, domain and production migration are pending.
 - The mock provider is for demos only; production routing rejects mock adapters.
+
+## Google sign-in (optional)
+
+1. Google Cloud Console → APIs & Services → Credentials → Create OAuth client ID
+   (Web application).
+2. Add `http://localhost:5173` (and your deployed origin) under **Authorized
+   JavaScript origins**.
+3. Set `GOOGLE_CLIENT_ID` in `backend/.env` and `VITE_GOOGLE_CLIENT_ID` in
+   `frontend/.env`, then restart both servers.
+4. New Google emails get a tenant + wallet; existing verified email accounts
+   are linked. The button is hidden with a note when the client id is unset.

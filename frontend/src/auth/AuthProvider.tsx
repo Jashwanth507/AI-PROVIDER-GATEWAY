@@ -108,7 +108,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (target: AuthArea, credential: string) => {
       const token = await apiRequest<TokenResponse>("/auth/google", {
         method: "POST",
-        body: { credential },
+        body: { id_token: credential },
         token: null,
       });
       const me = await apiRequest<UserResponse>("/auth/me", { token: token.access_token });

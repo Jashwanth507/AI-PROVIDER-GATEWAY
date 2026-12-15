@@ -13,7 +13,7 @@ export function NotFoundPage() {
         </p>
       </div>
       <Button asChild variant="outline">
-        <Link to="/">Go to dashboard</Link>
+        <Link to="/">Go home</Link>
       </Button>
     </div>
   );

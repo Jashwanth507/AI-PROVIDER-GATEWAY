@@ -92,3 +92,18 @@ playground/API contract uses `max_completion_tokens`.
 4. `POST /v1/chat/completions` (once plain, once `stream: true`) with
    `max_completion_tokens: 8`.
 5. Inspect `api_requests`, `usage_records`, `transactions`, `wallets`.
+
+## 2026-12-15 (later): product flow through the OpenAI SDK
+
+Fresh user registered (`sdk-proof-...@example.com`), the wallet received the configured ₹10
+sign-up credit, an API key was created, and the OpenAI Python SDK was pointed at the gateway
+(`base_url=http://127.0.0.1:8000/v1`):
+
+- model `tb-deepseek-v4-flash`, `max_completion_tokens=16`
+- gateway request `gw_6a9bb39f057649c9ac68666d22690a56`, upstream `chatcmpl-CZQ4NjU2GE3WRSB8r8D0ct2z`
+- 44 prompt + 12 completion = 56 tokens, content `hello`
+- developer charge ₹0.0004, billing `settled`
+- ledger: reservation 0.000426 → settlement 0.0004 → release 0.000026
+- wallet delta 400 micros == charge 400 micros (exact)
+
+The browser flow (register → onboarding → dashboard) is covered by the Playwright entry-flow spec.

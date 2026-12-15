@@ -1,4 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { GoogleLogin } from "@react-oauth/google";
 import { Eye, EyeOff, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
@@ -35,13 +36,14 @@ const schema = z
 
 type FormValues = z.infer<typeof schema>;
 
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
+
 const STRENGTH_COLORS = ["bg-muted", "bg-destructive", "bg-warning", "bg-primary", "bg-success"];
 
 export function RegisterPage() {
-  const { loginWithGoogle } = useAuth();
+  const { login, loginWithGoogle } = useAuth();
   const navigate = useNavigate();
   const [showPassword, setShowPassword] = useState(false);
-  const [googleBusy, setGoogleBusy] = useState(false);
 
   const {
     register,
@@ -67,23 +69,22 @@ export function RegisterPage() {
           tenant_name: `${values.name.trim()}'s workspace`,
         },
       });
-      navigate("/login", { state: { message: "Account created, please sign in" } });
+      await login(values.email, values.password);
+      navigate("/onboarding", { replace: true });
     } catch (error) {
       const mapped = mapApiError(error);
       toast.error(mapped.title, { description: mapped.message });
     }
   });
 
-  const onGoogle = async () => {
-    setGoogleBusy(true);
+  const onGoogle = async (credential: string | undefined) => {
+    if (!credential) return;
     try {
-      await loginWithGoogle("google-credential");
-      navigate("/");
+      await loginWithGoogle(credential);
+      navigate("/dashboard");
     } catch (error) {
       const mapped = mapApiError(error);
       toast.error(mapped.title, { description: mapped.message });
-    } finally {
-      setGoogleBusy(false);
     }
   };
 
@@ -129,7 +130,7 @@ export function RegisterPage() {
                   type="button"
                   onClick={() => setShowPassword((value) => !value)}
                   className="absolute right-2 top-2 text-muted-foreground hover:text-foreground"
-                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-label={showPassword ? "Hide characters" : "Show characters"}
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
@@ -164,7 +165,7 @@ export function RegisterPage() {
               )}
             </div>
             <Button type="submit" className="w-full" disabled={isSubmitting}>
-              <UserPlus className="h-4 w-4" /> {isSubmitting ? "Creating account…" : "Create account"}
+              <UserPlus className="h-4 w-4" /> {isSubmitting ? "Creating account???" : "Create account"}
             </Button>
           </form>
 
@@ -173,9 +174,23 @@ export function RegisterPage() {
             or
             <div className="h-px flex-1 bg-border" />
           </div>
-          <Button variant="outline" className="w-full" onClick={onGoogle} disabled={googleBusy} type="button">
-            {googleBusy ? "Opening Google…" : "Continue with Google"}
-          </Button>
+          {GOOGLE_CLIENT_ID ? (
+            <div className="flex justify-center">
+              <GoogleLogin
+                onSuccess={(response) => void onGoogle(response.credential)}
+                onError={() => toast.error("Google sign-in failed")}
+                theme="outline"
+                size="large"
+                text="continue_with"
+                shape="rectangular"
+                width="320"
+              />
+            </div>
+          ) : (
+            <p className="text-center text-xs text-muted-foreground">
+              Google sign-in is not configured (set VITE_GOOGLE_CLIENT_ID).
+            </p>
+          )}
 
           <p className="text-center text-sm text-muted-foreground">
             Already have an account?{" "}

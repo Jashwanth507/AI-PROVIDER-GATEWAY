@@ -48,7 +48,7 @@ export function UserMenu() {
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
-          <Link to="/">
+          <Link to="/dashboard">
             <LayoutDashboard className="h-4 w-4" /> User dashboard
           </Link>
         </DropdownMenuItem>

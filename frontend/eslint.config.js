@@ -42,4 +42,11 @@ export default tseslint.config(
       "react-refresh/only-export-components": "off",
     },
   },
+  {
+    files: ["src/main.tsx"],
+    rules: {
+      // Entry point: renders the tree, exports nothing.
+      "react-refresh/only-export-components": "off",
+    },
+  },
 );

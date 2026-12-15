@@ -1,13 +1,14 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect } from "react";
+import { GoogleLogin } from "@react-oauth/google";
+import { Eye, EyeOff } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { useLocation, useNavigate, Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { z } from "zod";
 import { ArrowRight, KeyRound, ShieldCheck, Waypoints } from "lucide-react";
 
 import { mapApiError } from "@/api/errors";
-import { loadGoogleIdentity } from "@/lib/google-gis";
 import { useAuth } from "@/auth/auth-context";
 import { AppLogo } from "@/components/AppLogo";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -30,6 +31,7 @@ export function LoginPage() {
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from;
   const message = (location.state as { message?: string } | null)?.message;
+  const [showPassword, setShowPassword] = useState(false);
 
   const {
     register,
@@ -39,40 +41,9 @@ export function LoginPage() {
 
   useEffect(() => {
     if (status === "authenticated") {
-      navigate(from ?? "/", { replace: true });
+      navigate(from ?? "/dashboard", { replace: true });
     }
   }, [status, from, navigate]);
-
-  // Google Identity Services: render the official button when a client id
-  // is configured. The ID token is exchanged with our backend for a JWT.
-  useEffect(() => {
-    if (!GOOGLE_CLIENT_ID) return;
-    let cancelled = false;
-    void loadGoogleIdentity().then((loaded) => {
-      if (cancelled || !loaded || !window.google) return;
-      window.google.accounts.id.initialize({
-        client_id: GOOGLE_CLIENT_ID,
-        callback: async (response) => {
-          try {
-            await loginWithGoogle(response.credential);
-            toast.success("Signed in with Google");
-          } catch (error) {
-            const mapped = mapApiError(error);
-            toast.error(mapped.title, { description: mapped.message });
-          }
-        },
-      });
-      window.google.accounts.id.renderButton(document.getElementById("google-signin-button"), {
-        theme: "outline",
-        size: "large",
-        width: 320,
-        text: "continue_with",
-      });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [loginWithGoogle]);
 
   const onSubmit = handleSubmit(async (values) => {
     try {
@@ -81,12 +52,21 @@ export function LoginPage() {
     } catch (error) {
       const mapped = mapApiError(error);
       toast.error(mapped.title, {
-        description: mapped.requestId
-          ? `${mapped.message} (request ${mapped.requestId})`
-          : mapped.message,
+        description: mapped.requestId ? `${mapped.message} (request ${mapped.requestId})` : mapped.message,
       });
     }
   });
+
+  const onGoogle = async (credential: string | undefined) => {
+    if (!credential) return;
+    try {
+      await loginWithGoogle(credential);
+      toast.success("Signed in with Google");
+    } catch (error) {
+      const mapped = mapApiError(error);
+      toast.error(mapped.title, { description: mapped.message });
+    }
+  };
 
   return (
     <div className="grid min-h-screen bg-background lg:grid-cols-2">
@@ -98,9 +78,7 @@ export function LoginPage() {
           <span className="text-lg font-semibold">AI Provider Gateway</span>
         </div>
         <div className="max-w-md space-y-6">
-          <h1 className="text-3xl font-semibold leading-tight">
-            One API for every AI provider.
-          </h1>
+          <h1 className="text-3xl font-semibold leading-tight">One API for every AI model.</h1>
           <p className="text-sm text-primary-foreground/70">
             Route, meter and bill model calls across providers with a prepaid wallet,
             spend controls and full request visibility.
@@ -110,16 +88,14 @@ export function LoginPage() {
               <KeyRound className="h-4 w-4" aria-hidden /> API-key management with scopes, expiry and IP allowlists
             </li>
             <li className="flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4" aria-hidden /> Tenant-isolated dashboards with role-based admin access
+              <ShieldCheck className="h-4 w-4" aria-hidden /> Tenant-isolated workspaces with prepaid billing
             </li>
             <li className="flex items-center gap-2">
-              <ArrowRight className="h-4 w-4" aria-hidden /> Streaming playground for Chat, Responses and Messages APIs
+              <ArrowRight className="h-4 w-4" aria-hidden /> Streaming playground for Chat, Responses and Messages
             </li>
           </ul>
         </div>
-        <p className="text-xs text-primary-foreground/50">
-          Prepaid billing · reconciliation · observability
-        </p>
+        <p className="text-xs text-primary-foreground/50">Prepaid billing ?? reconciliation ?? observability</p>
       </div>
 
       <div className="flex flex-col">
@@ -133,9 +109,7 @@ export function LoginPage() {
             </div>
             <div className="space-y-1 text-center lg:text-left">
               <h2 className="text-2xl font-semibold tracking-tight">Sign in</h2>
-              <p className="text-sm text-muted-foreground">
-                Use your gateway account to access the dashboard.
-              </p>
+              <p className="text-sm text-muted-foreground">Welcome back. Use your gateway account.</p>
             </div>
             {message && (
               <p className="rounded-md border border-success/40 bg-success/10 p-2.5 text-sm text-success" role="status">
@@ -162,15 +136,25 @@ export function LoginPage() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="password">Password</Label>
-                <Input
-                  id="password"
-                  type="password"
-                  autoComplete="current-password"
-                  placeholder="••••••••"
-                  aria-invalid={Boolean(errors.password)}
-                  aria-describedby={errors.password ? "password-error" : undefined}
-                  {...register("password")}
-                />
+                <div className="relative">
+                  <Input
+                    id="password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
+                    placeholder="????????????????????????"
+                    aria-invalid={Boolean(errors.password)}
+                    aria-describedby={errors.password ? "password-error" : undefined}
+                    {...register("password")}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((value) => !value)}
+                    className="absolute right-2 top-2 text-muted-foreground hover:text-foreground"
+                    aria-label={showPassword ? "Hide characters" : "Show characters"}
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
                 {errors.password && (
                   <p id="password-error" className="text-xs text-destructive" role="alert">
                     {errors.password.message}
@@ -178,19 +162,34 @@ export function LoginPage() {
                 )}
               </div>
               <Button type="submit" className="w-full" disabled={isSubmitting}>
-                {isSubmitting ? "Signing in…" : "Sign in"}
+                {isSubmitting ? "Signing in???" : "Sign in"}
               </Button>
             </form>
-            {GOOGLE_CLIENT_ID && (
-              <>
-                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <div className="h-px flex-1 bg-border" />
-                  or
-                  <div className="h-px flex-1 bg-border" />
-                </div>
-                <div id="google-signin-button" className="flex justify-center" />
-              </>
+
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <div className="h-px flex-1 bg-border" />
+              or
+              <div className="h-px flex-1 bg-border" />
+            </div>
+
+            {GOOGLE_CLIENT_ID ? (
+              <div className="flex justify-center">
+                <GoogleLogin
+                  onSuccess={(response) => void onGoogle(response.credential)}
+                  onError={() => toast.error("Google sign-in failed")}
+                  theme="outline"
+                  size="large"
+                  text="continue_with"
+                  shape="rectangular"
+                  width="320"
+                />
+              </div>
+            ) : (
+              <p className="text-center text-xs text-muted-foreground">
+                Google sign-in is not configured (set VITE_GOOGLE_CLIENT_ID).
+              </p>
             )}
+
             <p className="text-center text-sm text-muted-foreground">
               Don&apos;t have an account?{" "}
               <Link to="/register" className="font-medium text-foreground underline underline-offset-4">

@@ -4,10 +4,12 @@ import { ProtectedRoute } from "@/auth/ProtectedRoute";
 import { ApiKeyGate } from "@/components/ApiKeyGate";
 import { AdminLayout } from "@/layouts/AdminLayout";
 import { UserLayout } from "@/layouts/UserLayout";
-import { LoginPage } from "@/pages/LoginPage";
-import { RegisterPage } from "@/pages/RegisterPage";
 import { AdminLoginPage } from "@/pages/AdminLoginPage";
+import { LandingPage } from "@/pages/LandingPage";
+import { LoginPage } from "@/pages/LoginPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
+import { OnboardingPage } from "@/pages/OnboardingPage";
+import { RegisterPage } from "@/pages/RegisterPage";
 import { AdminAnalyticsPage } from "@/pages/admin/AdminAnalyticsPage";
 import { AdminAuditLogsPage } from "@/pages/admin/AdminAuditLogsPage";
 import { AdminDashboardPage } from "@/pages/admin/AdminDashboardPage";
@@ -39,13 +41,15 @@ function gated(element: React.ReactNode) {
 export default function App() {
   return (
     <Routes>
+      <Route path="/" element={<LandingPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/admin/login" element={<AdminLoginPage />} />
 
       <Route element={<ProtectedRoute />}>
         <Route element={<UserLayout />}>
-          <Route index element={<UserDashboardPage />} />
+          <Route path="dashboard" element={<UserDashboardPage />} />
+          <Route path="onboarding" element={<OnboardingPage />} />
           <Route path="keys" element={<ApiKeysPage />} />
           <Route path="models" element={gated(<ModelsPage />)} />
           <Route path="playground" element={gated(<PlaygroundPage />)} />
@@ -54,7 +58,7 @@ export default function App() {
           <Route path="requests/:requestId" element={gated(<RequestDetailPage />)} />
           <Route path="webhooks" element={<UserWebhooksPage />} />
           <Route path="settings" element={<SettingsPage />} />
-          <Route path="docs" element={<DocsPage />} />
+          <Route path="docs-site" element={<DocsPage />} />
         </Route>
       </Route>
 

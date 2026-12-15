@@ -109,7 +109,7 @@
         "tags": [
           "auth"
         ],
-        "summary": "Register a tenant and its first owner",
+        "summary": "Register a tenant and its first user",
         "operationId": "register_auth_register_post",
         "requestBody": {
           "content": {
@@ -150,7 +150,7 @@
         "tags": [
           "auth"
         ],
-        "summary": "Exchange email and password for a JWT",
+        "summary": "Exchange email and password for a JWT (+ refresh cookie)",
         "operationId": "login_auth_login_post",
         "requestBody": {
           "content": {
@@ -172,6 +172,138 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/google": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Exchange a Google ID token for a gateway JWT (+ refresh cookie)",
+        "operationId": "google_login_auth_google_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleLoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/refresh": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Rotate the refresh cookie and issue a new access token",
+        "operationId": "refresh_auth_refresh_post",
+        "parameters": [
+          {
+            "name": "apg_refresh",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Apg Refresh"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Revoke the refresh token and clear its cookie",
+        "operationId": "logout_auth_logout_post",
+        "parameters": [
+          {
+            "name": "apg_refresh",
+            "in": "cookie",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Apg Refresh"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "422": {
             "description": "Validation Error",
@@ -302,48 +434,6 @@
             "HTTPBearer": []
           }
         ]
-      }
-    },
-    "/auth/google": {
-      "post": {
-        "tags": [
-          "auth"
-        ],
-        "summary": "Exchange a Google ID token for a gateway JWT",
-        "description": "Sign in with Google for an existing, active gateway account.\n\nThe browser gets an ID token from Google Identity Services (public client\nid only, no client secret); the backend verifies it with Google before\nissuing its own JWT. Unknown emails must register first.",
-        "operationId": "google_login_auth_google_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/GoogleLoginRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TokenResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
       }
     },
     "/admin/users": {
@@ -1213,6 +1303,52 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/public/models": {
+      "get": {
+        "tags": [
+          "models"
+        ],
+        "summary": "Public model catalogue for the landing page (no auth)",
+        "operationId": "list_public_models_v1_public_models_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelListResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/public/pricing": {
+      "get": {
+        "tags": [
+          "models"
+        ],
+        "summary": "Public active sell prices for the landing page (no auth)",
+        "operationId": "list_public_prices_v1_public_pricing_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PublicPriceOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Public Prices V1 Public Pricing Get"
                 }
               }
             }
@@ -5599,7 +5735,7 @@
           "new_password": {
             "type": "string",
             "maxLength": 128,
-            "minLength": 10,
+            "minLength": 8,
             "title": "New Password"
           }
         },
@@ -6039,19 +6175,19 @@
       },
       "GoogleLoginRequest": {
         "properties": {
-          "credential": {
+          "id_token": {
             "type": "string",
             "maxLength": 4096,
             "minLength": 20,
-            "title": "Credential"
+            "title": "Id Token"
           }
         },
         "type": "object",
         "required": [
-          "credential"
+          "id_token"
         ],
         "title": "GoogleLoginRequest",
-        "description": "ID token (credential) issued by Google Identity Services."
+        "description": "ID token issued by Google Identity Services."
       },
       "HTTPValidationError": {
         "properties": {
@@ -7069,6 +7205,55 @@
         ],
         "title": "ProviderOut"
       },
+      "PublicPriceOut": {
+        "properties": {
+          "model_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Model Id"
+          },
+          "model_name": {
+            "type": "string",
+            "title": "Model Name"
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name"
+          },
+          "provider_name": {
+            "type": "string",
+            "title": "Provider Name"
+          },
+          "provider_is_mock": {
+            "type": "boolean",
+            "title": "Provider Is Mock"
+          },
+          "currency": {
+            "type": "string",
+            "title": "Currency"
+          },
+          "input_price_per_million": {
+            "type": "string",
+            "title": "Input Price Per Million"
+          },
+          "output_price_per_million": {
+            "type": "string",
+            "title": "Output Price Per Million"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model_id",
+          "model_name",
+          "display_name",
+          "provider_name",
+          "provider_is_mock",
+          "currency",
+          "input_price_per_million",
+          "output_price_per_million"
+        ],
+        "title": "PublicPriceOut"
+      },
       "ReadinessResponse": {
         "properties": {
           "status": {
@@ -7842,7 +8027,7 @@
           "password": {
             "type": "string",
             "maxLength": 128,
-            "minLength": 10,
+            "minLength": 8,
             "title": "Password"
           },
           "tenant_name": {

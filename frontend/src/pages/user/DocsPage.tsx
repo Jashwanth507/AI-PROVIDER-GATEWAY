@@ -55,7 +55,7 @@ export function DocsPage() {
       <PageHeader
         title="Docs"
         description="Quickstart, auth, endpoints, streaming and error codes."
-        crumbs={[{ label: "Dashboard", to: "/" }, { label: "Docs" }]}
+        crumbs={[{ label: "Dashboard", to: "/dashboard" }, { label: "Docs" }]}
         actions={
           <Button asChild variant="outline">
             <a href={`${API_BASE_URL}/docs`} target="_blank" rel="noreferrer">
