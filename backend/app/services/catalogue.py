@@ -182,7 +182,15 @@ async def sync_top_billing_catalogue(
             supports_streaming="streaming" in capabilities,
             is_active=True,
             provider_metadata=(
-                {"owned_by": item.owned_by} if item.owned_by else None
+                {
+                    **({"owned_by": item.owned_by} if item.owned_by else {}),
+                    **(
+                        {"pricing": pricing}
+                        if (pricing := (item.model_extra or {}).get("pricing"))
+                        else {}
+                    ),
+                }
+                or None
             ),
         )
         created += int(was_created)

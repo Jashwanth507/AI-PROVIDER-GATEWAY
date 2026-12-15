@@ -104,6 +104,8 @@ class Settings(BaseSettings):
     max_completion_tokens_cap: int = 4096
     # Reservation headroom multiplier over max_completion_tokens (+16 tokens).
     reservation_buffer: float = 1.5
+    # Sell-price markup over provider cost when activating catalogue prices.
+    pricing_markup: Decimal = Decimal("1.3")
     # Public Google OAuth client id (ID-token flow; no client secret).
     # Empty disables "Sign in with Google".
     google_client_id: str = ""
