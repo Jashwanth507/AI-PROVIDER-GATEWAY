@@ -19,7 +19,8 @@ dashboards for developers and super admins.
 - **Prepaid wallet**: row-locked reserve → settle → release, immutable ledger,
   idempotent operations, spend caps, reconciliation queue.
 - **Auth & tenancy**: JWT users (roles) for the dashboard, hashed API keys with
-  scopes/expiry/IP allowlist for the gateway, tenant isolation in every query.
+  scopes/expiry/IP allowlist for the gateway, tenant isolation in every query,
+  and optional Google sign-in (ID-token flow, enabled by `GOOGLE_CLIENT_ID`).
 - **Payments**: Razorpay top-ups with signature-verified, exactly-once webhook
   crediting.
 - **Observability**: health probes, Prometheus metrics, structured logs with
@@ -91,6 +92,11 @@ written to the gitignored `backend/.dev-seed.json` (never printed or committed).
 - You can also paste an existing `aig_live_…` key. Keys are stored hashed
   server-side and can never be displayed again.
 - Revoke temporary keys anytime under **API Keys**.
+- **Sign in with Google** (optional): set `GOOGLE_CLIENT_ID` in `backend/.env` and
+  `VITE_GOOGLE_CLIENT_ID` in `frontend/.env`, and add `http://localhost:5173`
+  (plus your deployed origin) to the client's **Authorized JavaScript origins**
+  in the Google Cloud console. Unknown emails must register first; the backend
+  verifies the Google ID token before issuing a gateway JWT.
 - A full evaluator walkthrough is in `EVALUATION_GUIDE.md`.
 
 ### Frontend

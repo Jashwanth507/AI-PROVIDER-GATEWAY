@@ -89,15 +89,20 @@ export function DocsPage() {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-2 text-sm">
-          <p>
-            <Badge variant="secondary">Dashboard JWT</Badge> for <code>/auth/*</code>,{" "}
-            <code>/api-keys</code>, <code>/v1/webhooks</code> and <code>/admin/*</code>.
-          </p>
-          <p>
-            <Badge variant="secondary">API key</Badge> (<code>aig_live_…</code>) for every{" "}
-            <code>/v1/*</code> gateway call: chat, responses, messages, models, wallet, billing,
-            playground and request inspection.
-          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="secondary">Dashboard JWT</Badge>
+            <span>
+              for <code>/auth/*</code>, <code>/api-keys</code>, <code>/v1/webhooks</code> and{" "}
+              <code>/admin/*</code>.
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="secondary">API key</Badge>
+            <span>
+              (<code>aig_live_…</code>) for every <code>/v1/*</code> gateway call: chat, responses,
+              messages, models, wallet, billing, playground and request inspection.
+            </span>
+          </div>
           <p className="text-muted-foreground">
             Keys support scopes (<code>models:read</code>, <code>gateway:invoke</code>), expiry,
             IP allowlists and spend caps. They are stored hashed and shown once.

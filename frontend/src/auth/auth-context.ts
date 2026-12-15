@@ -16,6 +16,7 @@ export interface AuthContextValue {
   user: AuthUser | null;
   isAdmin: boolean;
   login: (email: string, password: string) => Promise<void>;
+  loginWithGoogle: (credential: string) => Promise<void>;
   logout: () => void;
   refreshUser: () => Promise<void>;
 }

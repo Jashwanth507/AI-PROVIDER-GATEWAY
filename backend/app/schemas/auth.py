@@ -68,6 +68,12 @@ class ChangePasswordRequest(BaseModel):
         return value
 
 
+class GoogleLoginRequest(BaseModel):
+    """ID token (credential) issued by Google Identity Services."""
+
+    credential: str = Field(min_length=20, max_length=4096)
+
+
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"

@@ -1,8 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth.context import UserContext
 from app.auth.dependencies import get_current_user
+from app.auth.google import GoogleAuthError, GoogleNotConfigured, verify_google_credential
 from app.auth.service import (
     EmailAlreadyRegisteredError,
     TenantSlugConflictError,
@@ -13,9 +15,10 @@ from app.auth.tokens import create_access_token
 from app.auth.passwords import hash_password, verify_password
 from app.core.config import settings
 from app.db.session import get_db
-from app.models import User
+from app.models import Tenant, TenantStatus, User, UserStatus
 from app.schemas.auth import (
     ChangePasswordRequest,
+    GoogleLoginRequest,
     LoginRequest,
     ProfileUpdateRequest,
     RegisterRequest,
@@ -161,3 +164,56 @@ def change_password(
     user.password_hash = hash_password(payload.new_password)
     db.commit()
     return {"detail": "Password updated"}
+
+
+@router.post(
+    "/google",
+    response_model=TokenResponse,
+    summary="Exchange a Google ID token for a gateway JWT",
+)
+async def google_login(
+    payload: GoogleLoginRequest, db: Session = Depends(get_db)
+) -> TokenResponse:
+    """Sign in with Google for an existing, active gateway account.
+
+    The browser gets an ID token from Google Identity Services (public client
+    id only, no client secret); the backend verifies it with Google before
+    issuing its own JWT. Unknown emails must register first.
+    """
+    if not settings.google_client_id:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Google authentication is not configured",
+        )
+    try:
+        identity = await verify_google_credential(payload.credential)
+    except GoogleNotConfigured as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Google authentication is not configured",
+        ) from exc
+    except GoogleAuthError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid Google credential",
+        ) from exc
+
+    user = db.scalar(select(User).where(User.email == identity["email"]))
+    tenant = db.get(Tenant, user.tenant_id) if user is not None else None
+    if (
+        user is None
+        or user.status != UserStatus.ACTIVE
+        or tenant is None
+        or tenant.status != TenantStatus.ACTIVE
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="No active account for this Google email; register first",
+        )
+    token = create_access_token(
+        user_id=user.id, tenant_id=user.tenant_id, role=user.role.value
+    )
+    return TokenResponse(
+        access_token=token,
+        expires_in=settings.access_token_expire_minutes * 60,
+    )

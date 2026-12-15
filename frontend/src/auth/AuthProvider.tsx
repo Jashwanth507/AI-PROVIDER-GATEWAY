@@ -75,6 +75,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [clear]);
 
+  const loginWithGoogle = useCallback(
+    async (credential: string) => {
+      const token = await apiRequest<TokenResponse>("/auth/google", {
+        method: "POST",
+        body: { credential },
+        token: null,
+      });
+      setAuthToken(token.access_token);
+      sessionStorage.setItem(TOKEN_KEY, token.access_token);
+      try {
+        const me = await apiRequest<UserResponse>("/auth/me");
+        setUser(toAuthUser(me));
+        setStatus("authenticated");
+      } catch (error) {
+        clear();
+        throw error;
+      }
+    },
+    [clear],
+  );
+
   const refreshUser = useCallback(async () => {
     const me = await apiRequest<UserResponse>("/auth/me");
     setUser(toAuthUser(me));
@@ -86,10 +107,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       isAdmin: user?.role === "super_admin",
       login,
+      loginWithGoogle,
       logout: clear,
       refreshUser,
     }),
-    [status, user, login, clear, refreshUser],
+    [status, user, login, loginWithGoogle, clear, refreshUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

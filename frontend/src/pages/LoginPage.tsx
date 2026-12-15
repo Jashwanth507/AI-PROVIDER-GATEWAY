@@ -7,6 +7,7 @@ import { z } from "zod";
 import { ArrowRight, KeyRound, ShieldCheck, Waypoints } from "lucide-react";
 
 import { mapApiError } from "@/api/errors";
+import { loadGoogleIdentity } from "@/lib/google-gis";
 import { useAuth } from "@/auth/auth-context";
 import { AppLogo } from "@/components/AppLogo";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -21,8 +22,10 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>;
 
+const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
+
 export function LoginPage() {
-  const { login, status } = useAuth();
+  const { login, loginWithGoogle, status } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from;
@@ -38,6 +41,37 @@ export function LoginPage() {
       navigate(from ?? "/", { replace: true });
     }
   }, [status, from, navigate]);
+
+  // Google Identity Services: render the official button when a client id
+  // is configured. The ID token is exchanged with our backend for a JWT.
+  useEffect(() => {
+    if (!GOOGLE_CLIENT_ID) return;
+    let cancelled = false;
+    void loadGoogleIdentity().then((loaded) => {
+      if (cancelled || !loaded || !window.google) return;
+      window.google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: async (response) => {
+          try {
+            await loginWithGoogle(response.credential);
+            toast.success("Signed in with Google");
+          } catch (error) {
+            const mapped = mapApiError(error);
+            toast.error(mapped.title, { description: mapped.message });
+          }
+        },
+      });
+      window.google.accounts.id.renderButton(document.getElementById("google-signin-button"), {
+        theme: "outline",
+        size: "large",
+        width: 320,
+        text: "continue_with",
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [loginWithGoogle]);
 
   const onSubmit = handleSubmit(async (values) => {
     try {
@@ -141,6 +175,16 @@ export function LoginPage() {
                 {isSubmitting ? "Signing in…" : "Sign in"}
               </Button>
             </form>
+            {GOOGLE_CLIENT_ID && (
+              <>
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <div className="h-px flex-1 bg-border" />
+                  or
+                  <div className="h-px flex-1 bg-border" />
+                </div>
+                <div id="google-signin-button" className="flex justify-center" />
+              </>
+            )}
             <p className="text-center text-xs text-muted-foreground">
               Demo credentials are listed in the project README after running the seed script.
             </p>

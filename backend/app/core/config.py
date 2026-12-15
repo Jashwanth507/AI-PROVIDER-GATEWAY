@@ -90,6 +90,9 @@ class Settings(BaseSettings):
     jwt_secret: SecretStr = SecretStr("")
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
+    # Public Google OAuth client id (ID-token flow; no client secret).
+    # Empty disables "Sign in with Google".
+    google_client_id: str = ""
 
     # Top Billing provider. The API key is a secret and is never logged.
     tb_api_key: SecretStr = SecretStr("")

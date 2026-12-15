@@ -18,6 +18,7 @@ out/
 !.env.example
 !.env.staging.example
 .dev-seed.json
+client_secret*.json
 *.pem
 *.key
 
