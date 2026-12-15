@@ -9,6 +9,7 @@ import { PlaceholderPage } from "@/pages/PlaceholderPage";
 import { AdminDashboardPage } from "@/pages/admin/AdminDashboardPage";
 import { ApiKeysPage } from "@/pages/user/ApiKeysPage";
 import { ModelsPage } from "@/pages/user/ModelsPage";
+import { PlaygroundPage } from "@/pages/user/PlaygroundPage";
 import { UserDashboardPage } from "@/pages/user/UserDashboardPage";
 
 export default function App() {
@@ -21,7 +22,7 @@ export default function App() {
           <Route index element={<UserDashboardPage />} />
           <Route path="keys" element={<ApiKeysPage />} />
           <Route path="models" element={<ModelsPage />} />
-          <Route path="playground" element={<PlaceholderPage title="Playground" milestone="M3" />} />
+          <Route path="playground" element={<PlaygroundPage />} />
           <Route path="billing" element={<PlaceholderPage title="Billing" milestone="M4" />} />
           <Route path="usage" element={<PlaceholderPage title="Usage" milestone="M4" />} />
           <Route path="webhooks" element={<PlaceholderPage title="Webhooks" milestone="M4" />} />
