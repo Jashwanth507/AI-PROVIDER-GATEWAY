@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
+from decimal import Decimal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -11,7 +12,10 @@ from sqlalchemy.orm import Session
 
 from app.auth.context import UserContext
 from app.auth.dependencies import require_super_admin
+from app.core.config import settings
 from app.db.session import get_db
+from app.integrations.top_billing.client import TopBillingClient
+from app.integrations.top_billing.dependency import get_top_billing_client
 from app.models import (
     ApiKey,
     ApiRequest,
@@ -35,6 +39,7 @@ from app.schemas.admin import (
     AdminWebhookOut,
     AuditLogOut,
     CurrencyTotalOut,
+    ProviderBalanceOut,
     RoutingConfigOut,
     RoutingUpdateRequest,
 )
@@ -324,6 +329,61 @@ def list_audit_logs(
             offset=offset,
         )
     ]
+
+
+@admin_router.get(
+    "/provider-balance",
+    response_model=ProviderBalanceOut,
+    summary="Upstream provider balance, revenue and margin (super-admin)",
+)
+async def provider_balance(
+    _: UserContext = Depends(require_super_admin),
+    db: Session = Depends(get_db),
+    top_billing: TopBillingClient = Depends(get_top_billing_client),
+) -> ProviderBalanceOut:
+    provider_cost = Decimal(
+        str(
+            db.scalar(select(func.coalesce(func.sum(UsageRecord.provider_total_cost), 0)))
+            or 0
+        )
+    )
+    revenue = Decimal(
+        str(db.scalar(select(func.coalesce(func.sum(UsageRecord.total_cost), 0))) or 0)
+    )
+    margin = revenue - provider_cost
+
+    balance: Decimal | None = None
+    reserved: Decimal | None = None
+    estimated = False
+    try:
+        usage = await top_billing.get_usage()
+        raw_balance = usage.get("balance") or {}
+        if raw_balance.get("available") is not None:
+            balance = Decimal(str(raw_balance["available"]))
+        if raw_balance.get("reserved") is not None:
+            reserved = Decimal(str(raw_balance["reserved"]))
+    except Exception:  # provider unreachable/misconfigured: fall back honestly
+        balance = None
+
+    if balance is None:
+        estimated = True
+        balance = settings.top_billing_starting_credit - provider_cost
+
+    threshold = settings.provider_low_balance_threshold
+    return ProviderBalanceOut(
+        provider="top_billing",
+        currency="INR",
+        balance=balance,
+        reserved=reserved,
+        estimated=estimated,
+        starting_credit=settings.top_billing_starting_credit if estimated else None,
+        provider_cost=provider_cost,
+        user_revenue=revenue,
+        margin=margin,
+        low_balance_threshold=threshold,
+        low_balance=balance < threshold,
+        fetched_at=datetime.now(timezone.utc),
+    )
 
 
 @admin_router.get(

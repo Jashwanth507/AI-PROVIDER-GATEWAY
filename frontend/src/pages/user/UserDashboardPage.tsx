@@ -20,7 +20,7 @@ import {
 import { useAuth } from "@/auth/auth-context";
 import { useTransactions } from "@/hooks/use-transactions";
 import { useWallet } from "@/hooks/use-wallet";
-import { ledgerStats } from "@/lib/ledger";
+import { ledgerStats, chartDomain } from "@/lib/ledger";
 import { formatMoney } from "@/lib/money";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -60,6 +60,11 @@ export function UserDashboardPage() {
     () => ledgerStats(transactions.data?.data ?? []),
     [transactions.data],
   );
+  const chartData = useMemo(
+    () => stats.daily.map((day) => ({ label: day.label, value: Number(day.micros) / 1e6 })),
+    [stats.daily],
+  );
+  const chartRange = useMemo(() => chartDomain(chartData.map((point) => point.value)), [chartData]);
   const currency = wallet.data?.currency ?? "INR";
   const truncated = (transactions.data?.data.length ?? 0) >= 100;
 
@@ -145,10 +150,19 @@ export function UserDashboardPage() {
           ) : (
             <div className="h-56 w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={stats.daily.map((day) => ({ label: day.label, value: Number(day.micros) / 1e6 }))}>
+                <BarChart data={chartData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
                   <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={12} />
-                  <YAxis tickLine={false} axisLine={false} fontSize={12} width={48} />
+                  <YAxis
+                    domain={chartRange}
+                    tickLine={false}
+                    axisLine={false}
+                    fontSize={12}
+                    width={48}
+                    tickFormatter={(value: number) =>
+                      value === 0 ? "0" : formatMoney(String(value), currency, { showSymbol: false })
+                    }
+                  />
                   <Tooltip
                     cursor={{ fill: "hsl(var(--muted))" }}
                     formatter={(value) =>

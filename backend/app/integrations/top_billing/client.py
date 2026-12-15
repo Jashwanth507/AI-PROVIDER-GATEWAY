@@ -423,6 +423,19 @@ class TopBillingClient:
                 request_id=request_id,
             ) from exc
 
+    async def get_usage(self) -> dict:
+        """GET /usage: upstream credit balance, spend and limits."""
+        response = await self._request("GET", "/usage")
+        payload = self._parse_json(
+            response, sanitize_request_id(response.headers.get("x-request-id"))
+        )
+        if not isinstance(payload, dict):
+            raise TopBillingInvalidResponseError(
+                "Top Billing returned an invalid usage payload",
+                status_code=response.status_code,
+            )
+        return payload
+
     @staticmethod
     def _raise_for_status(response: httpx.Response) -> None:
         status = response.status_code

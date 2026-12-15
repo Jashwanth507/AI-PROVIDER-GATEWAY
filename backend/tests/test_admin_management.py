@@ -233,3 +233,52 @@ def test_profile_update_and_password_change(client: TestClient, db_session: Sess
     )
     assert old.status_code == 401
 
+
+def test_provider_balance_uses_top_billing_usage(
+    client: TestClient, db_session: Session
+) -> None:
+    token = _admin_token(client, db_session)
+    from app.integrations.top_billing.dependency import get_top_billing_client
+    from app.main import app
+
+    class StubTB:
+        async def get_usage(self):
+            return {"balance": {"available": 123.45, "reserved": 6.5}}
+
+    app.dependency_overrides[get_top_billing_client] = lambda: StubTB()
+    try:
+        response = client.get("/admin/provider-balance", headers=auth_header(token))
+    finally:
+        app.dependency_overrides.pop(get_top_billing_client, None)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["estimated"] is False
+    assert float(body["balance"]) == 123.45
+    assert float(body["reserved"]) == 6.5
+    assert body["low_balance"] is False
+    assert "margin" in body and "provider_cost" in body and "user_revenue" in body
+
+
+def test_provider_balance_estimated_fallback(
+    client: TestClient, db_session: Session
+) -> None:
+    token = _admin_token(client, db_session)
+    from app.integrations.top_billing.dependency import get_top_billing_client
+    from app.main import app
+
+    class FailingTB:
+        async def get_usage(self):
+            raise RuntimeError("provider down")
+
+    app.dependency_overrides[get_top_billing_client] = lambda: FailingTB()
+    try:
+        response = client.get("/admin/provider-balance", headers=auth_header(token))
+    finally:
+        app.dependency_overrides.pop(get_top_billing_client, None)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["estimated"] is True
+    assert body["starting_credit"] is not None
+    assert body["low_balance"] is (
+        float(body["balance"]) < float(body["low_balance_threshold"])
+    )

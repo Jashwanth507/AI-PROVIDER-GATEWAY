@@ -108,6 +108,10 @@ class Settings(BaseSettings):
     reservation_buffer: float = 1.5
     # Sell-price markup over provider cost when activating catalogue prices.
     pricing_markup: Decimal = Decimal("1.3")
+    # Upstream provider balance card (admin): starting credit for the
+    # "estimated" fallback and the low-balance alert threshold.
+    top_billing_starting_credit: Decimal = Decimal("1000")
+    provider_low_balance_threshold: Decimal = Decimal("100")
     # Public Google OAuth client id (ID-token flow; no client secret).
     # Empty disables "Sign in with Google".
     google_client_id: str = ""

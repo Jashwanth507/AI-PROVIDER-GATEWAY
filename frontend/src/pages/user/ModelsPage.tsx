@@ -157,6 +157,9 @@ export function ModelsPage() {
               <CardContent className="space-y-3">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <Badge variant="outline">{model.provider_name}</Badge>
+                  {model.provider_type === "top_billing" && (
+                    <Badge variant="secondary">Powered by Top Billing</Badge>
+                  )}
                   {model.provider_is_mock && <Badge variant="warning">mock</Badge>}
                   {(model.capabilities ?? []).map((value) => (
                     <Badge key={value} variant="secondary">

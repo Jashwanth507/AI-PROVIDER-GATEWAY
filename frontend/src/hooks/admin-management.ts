@@ -127,3 +127,28 @@ export function useAdminWebhookDeliveries(limit = 50, offset = 0) {
     enabled,
   });
 }
+
+export interface ProviderBalance {
+  provider: string;
+  currency: string;
+  balance: string | null;
+  reserved: string | null;
+  estimated: boolean;
+  starting_credit: string | null;
+  provider_cost: string;
+  user_revenue: string;
+  margin: string;
+  low_balance_threshold: string;
+  low_balance: boolean;
+  fetched_at: string;
+}
+
+export function useProviderBalance() {
+  const enabled = useAdminEnabled();
+  return useQuery({
+    queryKey: ["admin", "provider-balance"],
+    queryFn: () => apiRequest<ProviderBalance>("/admin/provider-balance"),
+    enabled,
+    refetchInterval: 60_000,
+  });
+}

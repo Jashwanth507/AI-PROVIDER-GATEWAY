@@ -97,3 +97,10 @@ export function ledgerStats(entries: LedgerEntry[], now: Date = new Date()): Led
     entriesConsidered: entries.length,
   };
 }
+
+/** Y-axis domain for the daily spend chart: never 0-height for all-zero
+ *  data (which would make a tiny non-zero day fill the whole chart). */
+export function chartDomain(values: number[]): [number, number] {
+  const max = values.reduce((highest, value) => (value > highest ? value : highest), 0);
+  return [0, max > 0 ? max * 1.15 : 1];
+}

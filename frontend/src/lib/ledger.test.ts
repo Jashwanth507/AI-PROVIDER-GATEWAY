@@ -1,4 +1,4 @@
-import { ledgerStats, parseAmountToMicros, sumAmounts } from "@/lib/ledger";
+import { chartDomain, ledgerStats, parseAmountToMicros, sumAmounts } from "@/lib/ledger";
 
 describe("parseAmountToMicros / sumAmounts", () => {
   it("parses decimal strings exactly", () => {
@@ -58,5 +58,17 @@ describe("ledgerStats", () => {
     expect(stats.spendThisMonth).toBe("0.000000");
     expect(stats.chargedRequests).toBe(0);
     expect(stats.daily.every((day) => day.amount === "0.000000")).toBe(true);
+  });
+});
+
+describe("chartDomain", () => {
+  it("uses a unit domain for empty or all-zero series", () => {
+    expect(chartDomain([])).toEqual([0, 1]);
+    expect(chartDomain([0, 0, 0])).toEqual([0, 1]);
+  });
+
+  it("adds headroom above the largest value", () => {
+    const [, top] = chartDomain([0, 2, 10]);
+    expect(top).toBeCloseTo(11.5);
   });
 });

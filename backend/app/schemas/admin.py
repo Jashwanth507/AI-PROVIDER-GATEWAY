@@ -140,3 +140,18 @@ class AdminWebhookDeliveryOut(BaseModel):
     last_error: str | None
     delivered_at: datetime | None
     created_at: datetime
+
+
+class ProviderBalanceOut(BaseModel):
+    provider: str
+    currency: str
+    balance: Decimal | None
+    reserved: Decimal | None
+    estimated: bool
+    starting_credit: Decimal | None
+    provider_cost: Decimal
+    user_revenue: Decimal
+    margin: Decimal
+    low_balance_threshold: Decimal
+    low_balance: bool
+    fetched_at: datetime

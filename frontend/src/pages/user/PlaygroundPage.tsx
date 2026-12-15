@@ -337,6 +337,9 @@ export function PlaygroundPage() {
             {selectedModel && (
               <div className="flex flex-wrap items-center gap-1.5">
                 {selectedModel.supports_streaming && <Badge variant="secondary">streaming</Badge>}
+                {selectedModel.provider_type === "top_billing" && (
+                  <Badge variant="outline">Powered by Top Billing</Badge>
+                )}
                 {(selectedModel.capabilities ?? []).map((capability) => (
                   <Badge key={capability} variant="outline">
                     {capability}

@@ -7,6 +7,7 @@ import {
   useOperationsOverview,
   usePricingReadiness,
 } from "@/hooks/admin";
+import { useProviderBalance } from "@/hooks/admin-management";
 import { formatCount, formatMoney } from "@/lib/money";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -35,6 +36,7 @@ export function AdminDashboardPage() {
   const latency = useAnalyticsLatency();
   const operations = useOperationsOverview();
   const pricing = usePricingReadiness();
+  const providerBalance = useProviderBalance();
 
   const breakers = Object.entries(operations.data?.circuit_breakers ?? {}) as Array<
     [string, { state?: string; failures?: number }]
@@ -69,6 +71,85 @@ export function AdminDashboardPage() {
           {overview.isPending ? <Skeleton className="h-7 w-28" /> : <Charges rows={overview.data?.developer_charges_by_currency} />}
         </KpiCard>
       </div>
+
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="flex flex-wrap items-center gap-2 text-base">
+            <Wallet className="h-4 w-4" aria-hidden /> Upstream provider balance
+            {providerBalance.data?.estimated ? (
+              <Badge variant="warning">estimated</Badge>
+            ) : (
+              <Badge variant="success">live</Badge>
+            )}
+            {providerBalance.data?.low_balance && <Badge variant="destructive">low balance</Badge>}
+          </CardTitle>
+          <CardDescription>
+            Top Billing credits, provider cost vs user revenue and margin.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {providerBalance.isPending ? (
+            <Skeleton className="h-16 w-full" />
+          ) : providerBalance.isError || !providerBalance.data ? (
+            <p className="text-sm text-destructive">Could not load the provider balance.</p>
+          ) : (
+            <>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                <div>
+                  <p className="text-xs text-muted-foreground">Credit balance</p>
+                  <p className="text-xl font-semibold tabular-nums">
+                    {formatMoney(providerBalance.data.balance, providerBalance.data.currency)}
+                  </p>
+                  {providerBalance.data.reserved && (
+                    <p className="text-xs text-muted-foreground">
+                      reserved {formatMoney(providerBalance.data.reserved, providerBalance.data.currency)}
+                    </p>
+                  )}
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Provider cost</p>
+                  <p className="text-xl font-semibold tabular-nums">
+                    {formatMoney(providerBalance.data.provider_cost, providerBalance.data.currency)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">User revenue</p>
+                  <p className="text-xl font-semibold tabular-nums">
+                    {formatMoney(providerBalance.data.user_revenue, providerBalance.data.currency)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Margin</p>
+                  <p className="text-xl font-semibold tabular-nums">
+                    {formatMoney(providerBalance.data.margin, providerBalance.data.currency)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs text-muted-foreground">Alert threshold</p>
+                  <p className="text-xl font-semibold tabular-nums">
+                    {formatMoney(providerBalance.data.low_balance_threshold, providerBalance.data.currency)}
+                  </p>
+                </div>
+              </div>
+              {providerBalance.data.estimated && (
+                <p className="text-xs text-muted-foreground">
+                  Estimated: starting credit {formatMoney(providerBalance.data.starting_credit, providerBalance.data.currency)} minus provider cost (the Top Billing usage API was unreachable).
+                </p>
+              )}
+              {providerBalance.data.low_balance && (
+                <p
+                  className="rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive"
+                  role="alert"
+                >
+                  Upstream balance is below{" "}
+                  {formatMoney(providerBalance.data.low_balance_threshold, providerBalance.data.currency)}. Top up
+                  your Top Billing credits.
+                </p>
+              )}
+            </>
+          )}
+        </CardContent>
+      </Card>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
