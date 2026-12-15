@@ -8,6 +8,13 @@ import { LoginPage } from "@/pages/LoginPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
 import { AdminDashboardPage } from "@/pages/admin/AdminDashboardPage";
+import { AdminAnalyticsPage } from "@/pages/admin/AdminAnalyticsPage";
+import { AdminModelsPricingPage } from "@/pages/admin/AdminModelsPricingPage";
+import { AdminOperationsPage } from "@/pages/admin/AdminOperationsPage";
+import { AdminPaymentsPage } from "@/pages/admin/AdminPaymentsPage";
+import { AdminProvidersPage } from "@/pages/admin/AdminProvidersPage";
+import { AdminReconciliationPage } from "@/pages/admin/AdminReconciliationPage";
+import { AdminWalletsPage } from "@/pages/admin/AdminWalletsPage";
 import { ApiKeysPage } from "@/pages/user/ApiKeysPage";
 import { BillingPage } from "@/pages/user/BillingPage";
 import { ModelsPage } from "@/pages/user/ModelsPage";
@@ -42,13 +49,13 @@ export default function App() {
       <Route element={<ProtectedRoute role="SUPER_ADMIN" />}>
         <Route path="admin" element={<AdminLayout />}>
           <Route index element={<AdminDashboardPage />} />
-          <Route path="analytics" element={<PlaceholderPage title="Analytics" milestone="M5" />} />
-          <Route path="models" element={<PlaceholderPage title="Models & Pricing" milestone="M5" />} />
-          <Route path="providers" element={<PlaceholderPage title="Providers" milestone="M5" />} />
-          <Route path="wallets" element={<PlaceholderPage title="Wallets" milestone="M5" />} />
-          <Route path="payments" element={<PlaceholderPage title="Payments" milestone="M5" />} />
-          <Route path="reconciliation" element={<PlaceholderPage title="Reconciliation" milestone="M5" />} />
-          <Route path="operations" element={<PlaceholderPage title="Operations" milestone="M5" />} />
+          <Route path="analytics" element={<AdminAnalyticsPage />} />
+          <Route path="models" element={<AdminModelsPricingPage />} />
+          <Route path="providers" element={<AdminProvidersPage />} />
+          <Route path="wallets" element={<AdminWalletsPage />} />
+          <Route path="payments" element={<AdminPaymentsPage />} />
+          <Route path="reconciliation" element={<AdminReconciliationPage />} />
+          <Route path="operations" element={<AdminOperationsPage />} />
           <Route path="webhooks" element={<PlaceholderPage title="Webhooks" milestone="M5" />} />
           <Route
             path="users"
