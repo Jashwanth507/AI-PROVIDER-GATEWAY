@@ -113,3 +113,27 @@ account policy is agreed.
 3. **Render** → Environment → `CORS_ORIGINS=https://ai-provider-gateway-lz12rk7pk-231501506-6906s-projects.vercel.app,http://localhost:5173`, `CORS_ORIGIN_REGEX=https://ai-provider-gateway-.*\.vercel\.app`, `REFRESH_COOKIE_SECURE=true` → Manual Deploy.
 4. Rotate the Upstash Redis password.
 5. Tell me when done and I will re-run the preflight and the browser E2E.
+
+## Re-verification 2026-12-16 (commit `1f15f50`)
+
+| Check | Status | Evidence |
+|---|---|---|
+| Frontend responds with the application | **FAIL** | HTTP 200 but title "Login - Vercel": Deployment Protection is still enabled |
+| Backend `/health/live` | **PASS** | 200 |
+| Backend `/health/ready` | **PASS** | 200, `"environment":"production"` |
+| CORS preflight for the Vercel origin | **FAIL** | `OPTIONS /auth/login` → 400 (Render env not updated) |
+| Untrusted origin rejected | **PASS** | `https://evil.example.com` → 400 |
+| Admin endpoints reject unauthorized users | **PASS** | `/admin/users` without token → 401 |
+| Secrets in public API responses | **PASS** | `openapi.json` scan: 0 hits |
+| Backend tests | **PASS** | 421 passed, 16 skipped |
+| Frontend tests / tsc / eslint / build | **PASS** | 72 passed · 0 errors · 0 problems · build OK |
+| Redis credential security | **BLOCKED** | A real Upstash `rediss://` URL appeared in git history earlier; rotation must be done by the operator in Upstash, then updated in Render. Git history was not rewritten (needs explicit approval) |
+| Browser E2E in production | **BLOCKED** | Frontend protected + CORS failing + no approved production test accounts |
+
+### Manual dashboard actions still required
+1. **Vercel** → Project → Settings → Deployment Protection → disable *Vercel Authentication*.
+2. **Vercel** → Settings → Environment Variables → `VITE_API_BASE_URL=https://ai-provider-gateway-1.onrender.com` (Production + Preview, public variable) → redeploy.
+3. **Render** → Environment → `CORS_ORIGINS`, `CORS_ORIGIN_REGEX`, `REFRESH_COOKIE_SECURE=true` → Manual Deploy. (See the checklist in this document.)
+4. **Upstash** → rotate the Redis password → update `REDIS_URL` in Render.
+
+Assessment: **NOT fully production-ready** until steps 1–3 are done; backend health and the automated suites are green.
