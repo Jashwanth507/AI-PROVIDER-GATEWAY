@@ -163,3 +163,31 @@ No redirect URI is required: the implementation uses Google Identity Services ID
 2. Vercel → Environment Variables: `VITE_GOOGLE_CLIENT_ID` = the same client id → redeploy.
 3. Render → Environment: `GOOGLE_CLIENT_ID` = the same client id → redeploy.
 4. Retry Google sign-in; existing email/password login remains unaffected.
+
+## Google OAuth popup diagnosis (2026-12-16)
+
+Observed: clicking "Continue with Google" opens a popup that stays on the blank
+`accounts.google.com/gsi/transform` page. The app uses the Google Identity Services
+ID-token flow (`GoogleLogin` from `@react-oauth/google` → `POST /auth/google`), not a
+redirect flow, so no redirect URI is involved.
+
+| Check | Status | Evidence |
+|---|---|---|
+| Frontend OAuth configuration | **PASS** | `VITE_GOOGLE_CLIENT_ID` set, identical to the backend value, no quotes/whitespace; no client secret in frontend code |
+| Backend OAuth configuration | **PASS** | `/auth/google` verifies with `verify_oauth2_token(..., GOOGLE_CLIENT_ID)`; invalid token → 401 |
+| Google Cloud origin configuration | **BLOCKED** | Google previously returned "origin is not allowed for the given client ID"; the console change is manual |
+| Local OAuth end-to-end | **BLOCKED** | Popup never returns a credential; cannot be completed until Google accepts the client + origin |
+| Production OAuth end-to-end | **BLOCKED** | Also needs Vercel/Render env values |
+| Popup blocked / COOP / COEP | **NOT TESTED as cause** | No COOP/COEP headers are set by the app locally; the popup opens, so blocking is unlikely the root cause |
+
+No fake tokens were used and no authentication was disabled. Email/password login is unaffected.
+
+### Manual steps
+1. Google Cloud Console → Credentials → the Web application client:
+   confirm the client exists in the project being edited and add the JavaScript origins
+   `http://localhost:5173`, `http://127.0.0.1:5173`, the Vercel URL and the tunnel URL.
+2. If Google reports `invalid_client`, the client was deleted/replaced: create a new
+   Web application client and put its ID in `backend/.env` and `frontend/.env`
+   (never the client secret).
+3. Allow popups for localhost:5173, hard-refresh, retry. Send me the `[GSI_LOGGER]`
+   console line if it still fails.
