@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { ProtectedRoute } from "@/auth/ProtectedRoute";
 import { AuthContext, type AuthContextValue } from "@/auth/auth-context";
 
-function renderGuard(context: AuthContextValue, role?: "SUPER_ADMIN" | "DEVELOPER") {
+function renderGuard(context: AuthContextValue, role?: "super_admin" | "developer") {
   return render(
     <MemoryRouter initialEntries={["/private"]}>
       <AuthContext.Provider value={context}>
@@ -30,7 +30,7 @@ const base: AuthContextValue = {
     id: "u1",
     email: "dev@example.com",
     fullName: "Dev",
-    role: "DEVELOPER",
+    role: "developer",
     tenantId: "t1",
     tenantName: "Demo",
   },
@@ -58,7 +58,7 @@ describe("ProtectedRoute", () => {
   });
 
   it("blocks a developer from an admin-only route", () => {
-    renderGuard(base, "SUPER_ADMIN");
+    renderGuard(base, "super_admin");
     expect(screen.getByText("Super admin access required")).toBeInTheDocument();
     expect(screen.queryByText("secret content")).not.toBeInTheDocument();
   });
@@ -67,9 +67,10 @@ describe("ProtectedRoute", () => {
     const admin: AuthContextValue = {
       ...base,
       isAdmin: true,
-      user: { ...base.user!, role: "SUPER_ADMIN" },
+      user: { ...base.user!, role: "super_admin" },
     };
-    renderGuard(admin, "SUPER_ADMIN");
+    renderGuard(admin, "super_admin");
     expect(screen.getByText("secret content")).toBeInTheDocument();
   });
 });
+

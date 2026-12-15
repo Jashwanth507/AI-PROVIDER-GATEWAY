@@ -21,6 +21,7 @@ from app.providers.errors import ProviderNotConfigured, ProviderInvalidRequest
 class MockProvider(BaseProvider):
     """Deterministic in-process provider. Never performs network calls."""
 
+    provider_name = "mock"
     provider_kind = ProviderKind.MOCK
     supports_streaming = False
     mock_label = "mock"

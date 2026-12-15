@@ -95,8 +95,19 @@ def create_app() -> FastAPI:
         allow_origins=origins,
         # Wildcard origins and credentials are incompatible per the CORS spec.
         allow_credentials=not allow_all_origins,
-        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "x-api-key"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "x-api-key", "x-request-id"],
+        # Without expose_headers the browser hides custom response headers
+        # from cross-origin JS (request id for error toasts, retry-after,
+        # rate-limit and spend-warning headers).
+        expose_headers=[
+            "x-request-id",
+            "x-gateway-request-id",
+            "retry-after",
+            "x-ratelimit-limit",
+            "x-ratelimit-remaining",
+            "x-spend-warning",
+        ],
     )
     # Outermost: security headers land on every response incl. errors/429s.
     app.add_middleware(SecurityHeadersMiddleware)

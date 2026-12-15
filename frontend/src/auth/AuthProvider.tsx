@@ -84,7 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       status,
       user,
-      isAdmin: user?.role === "SUPER_ADMIN",
+      isAdmin: user?.role === "super_admin",
       login,
       logout: clear,
       refreshUser,

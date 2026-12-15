@@ -43,6 +43,7 @@ from app.auth.passwords import hash_password  # noqa: E402
 from app.models.enums import ProviderStatus, RoutingStrategy  # noqa: E402
 from app.security.api_keys import generate_api_key  # noqa: E402
 from app.services import wallet as wallet_service  # noqa: E402
+from app.services import pricing as pricing_service  # noqa: E402
 
 DEV_PASSWORD = "DevPassword123!"  # noqa: S105 - local development only
 KEY_FILE = Path(__file__).resolve().parents[1] / ".dev-seed.json"
@@ -246,8 +247,19 @@ def main() -> int:
         primary = _provider(session, "mock-primary", 10)
         secondary = _provider(session, "mock-secondary", 20)
         model = _model(session, primary, "mock-chat-model")
-        _model(session, secondary, "mock-chat-model-lite")
+        model_secondary = _model(session, secondary, "mock-chat-model")
         _routing_rule(session, tenant, model, primary)
+        _routing_rule(session, tenant, model_secondary, secondary)
+        for seeded_model in (model, model_secondary):
+            pricing_service.configure_model_price(
+                session,
+                model_id=seeded_model.id,
+                input_price_per_million=Decimal("5"),
+                output_price_per_million=Decimal("15"),
+                currency="INR",
+                provider_input_cost_per_million=Decimal("1"),
+                provider_output_cost_per_million=Decimal("3"),
+            )
         key = _api_key(session, tenant, developer)
         _sample_requests(session, tenant, developer, key, model, primary)
 

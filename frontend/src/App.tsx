@@ -54,7 +54,7 @@ export default function App() {
         </Route>
       </Route>
 
-      <Route element={<ProtectedRoute role="SUPER_ADMIN" />}>
+      <Route element={<ProtectedRoute role="super_admin" />}>
         <Route path="admin" element={<AdminLayout />}>
           <Route index element={<AdminDashboardPage />} />
           <Route path="analytics" element={<AdminAnalyticsPage />} />

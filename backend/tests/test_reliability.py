@@ -201,7 +201,8 @@ def test_startup_validation_reports_without_secrets(
 
 
 def test_cors_preflight_allows_x_api_key_header() -> None:
-    """Anthropic-style x-api-key auth must pass browser CORS preflight."""
+    """Anthropic-style x-api-key auth and the client request id must pass
+    browser CORS preflight."""
     from app.main import app as fastapi_app
 
     test_client = TestClient(fastapi_app)  # no lifespan needed for preflight
@@ -210,12 +211,13 @@ def test_cors_preflight_allows_x_api_key_header() -> None:
         headers={
             "Origin": "http://localhost:5173",
             "Access-Control-Request-Method": "POST",
-            "Access-Control-Request-Headers": "x-api-key,content-type",
+            "Access-Control-Request-Headers": "x-api-key,content-type,x-request-id",
         },
     )
     assert response.status_code == 200
     allowed = response.headers.get("access-control-allow-headers", "").lower()
     assert "x-api-key" in allowed
+    assert "x-request-id" in allowed
 
 
 # ---------------------------------------------------------------------------

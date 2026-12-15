@@ -43,7 +43,7 @@ export function ProtectedRoute({
   role,
   children,
 }: {
-  role?: "SUPER_ADMIN" | "DEVELOPER";
+  role?: "super_admin" | "developer";
   children?: ReactNode;
 }) {
   const { status, user } = useAuth();

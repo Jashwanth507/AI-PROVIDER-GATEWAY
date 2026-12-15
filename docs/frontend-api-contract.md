@@ -37,13 +37,10 @@ VITE_APP_NAME=AI Provider Gateway
    gate).
 6. **API keys vs JWT**: the `aig_live_…` keys are for the gateway endpoints
    (`/v1/chat/completions`, `/v1/responses`, `/v1/messages`, `/v1/models`,
-   `/v1/wallet*`, request inspection). Dashboard JWT is for `/auth/*`,
-   `/api-keys`, `/admin/*`. **Important correction:** every `/v1/*` route
-   authenticates with an API key (the generated reference below labels all
-   HTTPBearer routes "Bearer JWT" because they share the same OpenAPI
-   security scheme; the actual dependency is `get_api_key_context`). The
-   dashboard therefore asks for an API key (kept in memory only) before
-   showing /v1-backed screens, or the playground uses one directly.
+   request inspection, wallet read). Dashboard JWT is for `/auth/*`,
+   `/api-keys`, `/admin/*`. The playground can authenticate with either a
+   dashboard JWT or an API key (`Authorization: Bearer aig_live_…`, or
+   `x-api-key` for the Messages endpoint).
 7. Token handling: keep the JWT in memory (or sessionStorage); on **401**
    clear it and redirect to login. There is no refresh-token endpoint.
 
@@ -291,6 +288,14 @@ Every operation below is taken from the exported spec; schema names come from
 - Response 200/201 JSON (shape): `[{"provider_name": "provider-name", "model_name": "model-name", "currency": "currency", "requests": 0, "input_tokens": 0, "output_tokens": 0, "total_tokens": 0, "developer_charges": "developer-charges", "provider_costs": "provider-costs", "provider_cost_unknown_count": 0}]`
 - Errors: 422 + standard 401/403/429/500 envelopes
 
+#### `GET /admin/audit-logs`
+
+- Auth: **Bearer JWT** · Tag: `admin`
+- Query params: `actor` (query, anyOf(string)), `action` (query, anyOf(string)), `target_type` (query, anyOf(string)), `target_id` (query, anyOf(string)), `start` (query, anyOf(string)), `end` (query, anyOf(string)), `limit` (query, integer), `offset` (query, integer)
+- Pagination: `limit`/`offset` query params
+- Response 200/201 JSON (shape): `[{"id": "00000000-0000-0000-0000-000000000000", "actor_user_id": "00000000-0000-0000-0000-000000000000", "actor_email": "actor-email", "action": "action", "target_type": "target-type", "target_id": "target-id", "before": {}, "after": {}, "request_id": "request-id", "created_at": "2026-01-01T00:00:00Z"}]`
+- Errors: 422 + standard 401/403/429/500 envelopes
+
 #### `GET /admin/billing/reconciliation`
 
 - Auth: **Bearer JWT** · Tag: `admin`
@@ -418,6 +423,54 @@ Every operation below is taken from the exported spec; schema names come from
 - Response 200/201 JSON (shape): `{"results": []}`
 - Errors: none declared + standard 401/403/429/500 envelopes
 
+#### `GET /admin/routing`
+
+- Auth: **Bearer JWT** · Tag: `admin`
+- Pagination: none (full list or single object)
+- Response 200/201 JSON (shape): `{"default_strategy": "default-strategy", "enabled": false, "updated_at": "2026-01-01T00:00:00Z", "models": []}`
+- Errors: none declared + standard 401/403/429/500 envelopes
+
+#### `PUT /admin/routing`
+
+- Auth: **Bearer JWT** · Tag: `admin`
+- Pagination: none (full list or single object)
+- Request JSON (required fields): `{"default_strategy": "priority", "enabled": false}`
+- Response 200/201 JSON (shape): `{"default_strategy": "default-strategy", "enabled": false, "updated_at": "2026-01-01T00:00:00Z", "models": []}`
+- Errors: 422 + standard 401/403/429/500 envelopes
+
+#### `GET /admin/tenants`
+
+- Auth: **Bearer JWT** · Tag: `admin`
+- Query params: `search` (query, anyOf(string)), `limit` (query, integer), `offset` (query, integer)
+- Pagination: `limit`/`offset` query params
+- Response 200/201 JSON (shape): `[{"id": "00000000-0000-0000-0000-000000000000", "name": "name", "slug": "slug", "status": "status", "created_at": "2026-01-01T00:00:00Z"}]`
+- Errors: 422 + standard 401/403/429/500 envelopes
+
+#### `GET /admin/tenants/{tenant_id}`
+
+- Auth: **Bearer JWT** · Tag: `admin`
+- Path params: `tenant_id` (path, string)
+- Pagination: none (full list or single object)
+- Response 200/201 JSON (shape): `{"id": "00000000-0000-0000-0000-000000000000", "name": "name", "slug": "slug", "status": "status", "created_at": "2026-01-01T00:00:00Z", "wallet": {"id": "00000000-0000-0000-0000-000000000000", "balance": "balance", "reserved_balance": "reserved-balance", "available_balance": "available-balance", "currency": "currency", "status": "status"}, "api_keys": [], "usage": {"total_requests": 0, "total_tokens": 0, "developer_charges_by_currency": []}}`
+- Errors: 422 + standard 401/403/429/500 envelopes
+
+#### `PATCH /admin/tenants/{tenant_id}`
+
+- Auth: **Bearer JWT** · Tag: `admin`
+- Path params: `tenant_id` (path, string)
+- Pagination: none (full list or single object)
+- Request JSON (required fields): `{"status": "active"}`
+- Response 200/201 JSON (shape): `{"id": "00000000-0000-0000-0000-000000000000", "name": "name", "slug": "slug", "status": "status", "created_at": "2026-01-01T00:00:00Z"}`
+- Errors: 422 + standard 401/403/429/500 envelopes
+
+#### `GET /admin/users`
+
+- Auth: **Bearer JWT** · Tag: `admin`
+- Query params: `search` (query, anyOf(string)), `limit` (query, integer), `offset` (query, integer)
+- Pagination: `limit`/`offset` query params
+- Response 200/201 JSON (shape): `[{"id": "00000000-0000-0000-0000-000000000000", "email": "email", "full_name": "full-name", "role": "role", "status": "status", "tenant_id": "00000000-0000-0000-0000-000000000000", "tenant_name": "tenant-name", "created_at": "2026-01-01T00:00:00Z"}]`
+- Errors: 422 + standard 401/403/429/500 envelopes
+
 #### `GET /admin/wallets`
 
 - Auth: **Bearer JWT** · Tag: `admin`
@@ -461,6 +514,22 @@ Every operation below is taken from the exported spec; schema names come from
 - Response 200/201 JSON (shape): `{"data": [], "limit": 0, "offset": 0}`
 - Errors: 422 + standard 401/403/429/500 envelopes
 
+#### `GET /admin/webhook-deliveries`
+
+- Auth: **Bearer JWT** · Tag: `admin`
+- Query params: `limit` (query, integer), `offset` (query, integer)
+- Pagination: `limit`/`offset` query params
+- Response 200/201 JSON (shape): `[{"id": "00000000-0000-0000-0000-000000000000", "endpoint_id": "00000000-0000-0000-0000-000000000000", "tenant_id": "00000000-0000-0000-0000-000000000000", "tenant_name": "tenant-name", "event_type": "event-type", "status": "status", "attempts": 0, "last_error": "last-error", "delivered_at": "2026-01-01T00:00:00Z", "created_at": "2026-01-01T00:00:00Z"}]`
+- Errors: 422 + standard 401/403/429/500 envelopes
+
+#### `GET /admin/webhooks`
+
+- Auth: **Bearer JWT** · Tag: `admin`
+- Query params: `limit` (query, integer), `offset` (query, integer)
+- Pagination: `limit`/`offset` query params
+- Response 200/201 JSON (shape): `[{"id": "00000000-0000-0000-0000-000000000000", "tenant_id": "00000000-0000-0000-0000-000000000000", "tenant_name": "tenant-name", "url": "url", "events": [], "enabled": false, "created_at": "2026-01-01T00:00:00Z", "delivery_count": 0}]`
+- Errors: 422 + standard 401/403/429/500 envelopes
+
 #### `GET /api-keys`
 
 - Auth: **Bearer JWT** · Tag: `api-keys`
@@ -484,6 +553,13 @@ Every operation below is taken from the exported spec; schema names come from
 - Response 200/201 JSON (shape): `{"id": "00000000-0000-0000-0000-000000000000", "name": "name", "key_prefix": "key-prefix", "scopes": [], "daily_spend_cap": "daily-spend-cap", "monthly_spend_cap": "monthly-spend-cap", "allowed_ips": [], "created_at": "2026-01-01T00:00:00Z", "expires_at": "2026-01-01T00:00:00Z", "revoked_at": "2026-01-01T00:00:00Z", "last_used_at": "2026-01-01T00:00:00Z", "is_active": false, "user_id": "00000000-0000-0000-0000-000000000000"}`
 - Errors: 422 + standard 401/403/429/500 envelopes
 
+#### `POST /auth/change-password`
+
+- Auth: **Bearer JWT** · Tag: `auth`
+- Pagination: none (full list or single object)
+- Request JSON (required fields): `{"current_password": "current-password", "new_password": "new-password"}`
+- Errors: 422 + standard 401/403/429/500 envelopes
+
 #### `POST /auth/login`
 
 - Auth: **public** · Tag: `auth`
@@ -498,6 +574,14 @@ Every operation below is taken from the exported spec; schema names come from
 - Pagination: none (full list or single object)
 - Response 200/201 JSON (shape): `{"id": "00000000-0000-0000-0000-000000000000", "email": "email", "full_name": "full-name", "role": "role", "status": "status", "created_at": "2026-01-01T00:00:00Z", "tenant": {"id": "00000000-0000-0000-0000-000000000000", "name": "name", "slug": "slug"}}`
 - Errors: none declared + standard 401/403/429/500 envelopes
+
+#### `PATCH /auth/me`
+
+- Auth: **Bearer JWT** · Tag: `auth`
+- Pagination: none (full list or single object)
+- Request JSON (required fields): `{"name": "name"}`
+- Response 200/201 JSON (shape): `{"id": "00000000-0000-0000-0000-000000000000", "email": "email", "full_name": "full-name", "role": "role", "status": "status", "created_at": "2026-01-01T00:00:00Z", "tenant": {"id": "00000000-0000-0000-0000-000000000000", "name": "name", "slug": "slug"}}`
+- Errors: 422 + standard 401/403/429/500 envelopes
 
 #### `POST /auth/register`
 
