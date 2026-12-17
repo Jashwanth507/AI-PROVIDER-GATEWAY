@@ -42,6 +42,31 @@ export function generateRequestId(): string {
   return `fe-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
+// --- single-flight access-token refresh -------------------------------------
+// The refresh token itself is an HttpOnly cookie (never touched by JS); the
+// handler renews the access token and returns it, or null when the session is
+// gone. Concurrent 401s share one refresh request.
+let refreshHandler: (() => Promise<string | null>) | null = null;
+let refreshPromise: Promise<string | null> | null = null;
+
+export function setRefreshHandler(handler: (() => Promise<string | null>) | null): void {
+  refreshHandler = handler;
+}
+
+export function refreshAccessToken(): Promise<string | null> {
+  if (!refreshHandler) return Promise.resolve(null);
+  if (!refreshPromise) {
+    refreshPromise = refreshHandler().finally(() => {
+      refreshPromise = null;
+    });
+  }
+  return refreshPromise;
+}
+
+function isRefreshable(path: string): boolean {
+  return !path.startsWith("/auth/");
+}
+
 export interface RequestOptions {
   method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   body?: unknown;
@@ -49,6 +74,8 @@ export interface RequestOptions {
   signal?: AbortSignal;
   /** Override the ambient token (used by the login call itself). */
   token?: string | null;
+  /** Internal: set after one refresh attempt to prevent retry loops. */
+  _retried?: boolean;
 }
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
@@ -66,6 +93,8 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       headers: finalHeaders,
       body: body !== undefined ? JSON.stringify(body) : undefined,
       signal,
+      // Required for the HttpOnly refresh cookie on cross-origin requests.
+      credentials: "include",
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") throw error;
@@ -93,6 +122,14 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   }
 
   if (!response.ok) {
+    // Expired access token: refresh once (shared across concurrent calls)
+    // and retry the original request exactly once.
+    if (response.status === 401 && !options._retried && isRefreshable(path)) {
+      const refreshed = await refreshAccessToken();
+      if (refreshed) {
+        return apiRequest<T>(path, { ...options, token: refreshed, _retried: true });
+      }
+    }
     const envelope = payload as
       | {
           error?: { message?: string; code?: string };

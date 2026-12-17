@@ -215,3 +215,18 @@ No fake tokens were used and no authentication was disabled. Email/password logi
 3. Rotate Upstash credentials; update `REDIS_URL` on Render.
 4. Google Cloud Console: authorized JavaScript origins.
 5. Resume in a fresh session for production E2E verification (frontend and backend URLs above).
+
+## Automatic refresh-token lifecycle (2026-12-17)
+
+- Implemented single-flight refresh in `frontend/src/api/client.ts`: a 401 triggers one shared
+  `POST /auth/refresh` (HttpOnly cookie, `credentials: include`), the original request is retried
+  exactly once with the new token, and `/auth/*` endpoints never trigger a refresh (no loops).
+- `AuthProvider` registers the handler per area, rotates the access token and clears the area
+  session when the refresh fails.
+- Regression tests in `client.test.ts`: successful refresh + retry with the new token;
+  concurrent 401s trigger exactly one refresh (single-flight); auth endpoints never refresh.
+- Actual results: client tests **12 passed**; full frontend suite **75 passed**;
+  TypeScript **0 errors**; ESLint **0 problems**; production build **OK**.
+- Playwright was **not** rerun for this change (not claimed).
+- Status: refresh lifecycle **PASS (local)**; production verification **BLOCKED** on
+  Vercel Deployment Protection, Render CORS, Redis rotation and Google OAuth configuration.

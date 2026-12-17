@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 
-import { apiRequest, setAuthToken, type TokenResponse, type UserResponse } from "@/api/client";
+import { apiRequest, setAuthToken, setRefreshHandler, type TokenResponse, type UserResponse } from "@/api/client";
 import { ApiError } from "@/api/errors";
 import {
   AuthContext,
@@ -75,6 +75,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       cancelled = true;
     };
   }, []);
+
+  // Automatic access-token refresh: the refresh token stays in the HttpOnly
+  // cookie; concurrent 401s share one refresh (single-flight in the client).
+  useEffect(() => {
+    setRefreshHandler(async () => {
+      try {
+        const refreshed = await apiRequest<TokenResponse>("/auth/refresh", {
+          method: "POST",
+          token: null,
+        });
+        sessionStorage.setItem(TOKEN_KEYS[area], refreshed.access_token);
+        setSessions((previous) =>
+          previous[area]
+            ? { ...previous, [area]: { ...previous[area]!, token: refreshed.access_token } }
+            : previous,
+        );
+        return refreshed.access_token;
+      } catch {
+        sessionStorage.removeItem(TOKEN_KEYS[area]);
+        setSessions((previous) => ({ ...previous, [area]: null }));
+        return null;
+      }
+    });
+    return () => setRefreshHandler(null);
+  }, [area]);
 
   const active = sessions[area];
 

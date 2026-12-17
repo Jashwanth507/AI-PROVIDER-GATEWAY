@@ -1,4 +1,4 @@
-import { apiRequest, setAuthToken } from "@/api/client";
+import { apiRequest, setAuthToken, setRefreshHandler } from "@/api/client";
 import { ApiError } from "@/api/errors";
 
 interface FakeResponseInit {
@@ -111,5 +111,50 @@ describe("apiRequest", () => {
   it("rethrows aborts untouched", async () => {
     fetchMock.mockRejectedValue(new DOMException("aborted", "AbortError"));
     await expect(apiRequest("/v1/models")).rejects.toMatchObject({ name: "AbortError" });
+  });
+});
+
+describe("refresh flow", () => {
+  it("refreshes once and retries the original request with the new token", async () => {
+    const handler = vi.fn().mockResolvedValue("new-token");
+    setRefreshHandler(handler);
+    fetchMock
+      .mockResolvedValueOnce(fakeResponse({ status: 401, body: { detail: "expired" } }))
+      .mockResolvedValueOnce(fakeResponse({ body: { ok: true } }));
+
+    const result = await apiRequest<{ ok: boolean }>("/v1/models");
+
+    expect(result).toEqual({ ok: true });
+    expect(handler).toHaveBeenCalledTimes(1);
+    const retryInit = fetchMock.mock.calls[1][1] as RequestInit;
+    expect((retryInit.headers as Record<string, string>).Authorization).toBe("Bearer new-token");
+    setRefreshHandler(null);
+  });
+
+  it("deduplicates concurrent refreshes (single-flight)", async () => {
+    // The refresh stays pending briefly so both 401s join the same operation.
+    const handler = vi.fn(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      return "shared-token";
+    });
+    setRefreshHandler(handler);
+    fetchMock.mockResolvedValue(fakeResponse({ status: 401, body: {} }));
+
+    const first = apiRequest("/v1/models").catch(() => null);
+    const second = apiRequest("/v1/usage").catch(() => null);
+    await Promise.all([first, second]);
+
+    expect(handler).toHaveBeenCalledTimes(1);
+    setRefreshHandler(null);
+  });
+
+  it("never refreshes for auth endpoints (no loops)", async () => {
+    const handler = vi.fn().mockResolvedValue("new-token");
+    setRefreshHandler(handler);
+    fetchMock.mockResolvedValue(fakeResponse({ status: 401, body: { detail: "bad" } }));
+
+    await expect(apiRequest("/auth/login", { method: "POST", body: {} })).rejects.toBeTruthy();
+    expect(handler).not.toHaveBeenCalled();
+    setRefreshHandler(null);
   });
 });
