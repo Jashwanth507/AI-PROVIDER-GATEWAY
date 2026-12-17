@@ -255,3 +255,70 @@ production origin `https://ai-provider-gateway-xpru.vercel.app` plus localhost o
 
 No code defect is evidenced; the remaining step is an interactive sign-in in the browser after Google
 propagates the origin changes (minutes to hours). No secrets were printed and no production accounts were created.
+
+## Complete deployment audit (2026-12-18)
+
+Statuses: PASS · FAIL · BLOCKED · NOT TESTED · PENDING. Not production ready.
+
+### Infrastructure
+| Component | Status | Evidence |
+|---|---|---|
+| GitHub | PASS | `main` at `b01639f`, pushed; working tree has local-only changes |
+| Vercel frontend | PASS | `https://ai-provider-gateway-xpru.vercel.app` → 200, real app, SPA routes 200, bundle uses the Render API (0 localhost refs) |
+| Render backend | PASS | `/health/live` 200, `/health/ready` 200 (`production`, database ok) |
+| Supabase database | PASS | readiness reports database ok; no production changes made |
+| Upstash Redis | BLOCKED | Credential rotation pending approval; not verifiable from outside |
+
+### User features (implemented → local tests → production)
+| Feature | Implemented | Local tested | Production verified |
+|---|---|---|---|
+| Registration / login | YES | YES (backend + Playwright) | NOT TESTED |
+| Dashboard | YES | YES | NOT TESTED |
+| Playground | YES | YES (mock + live Top Billing earlier) | NOT TESTED |
+| API keys | YES | YES | NOT TESTED |
+| Model catalogue | YES | YES | NOT TESTED |
+| Usage analytics | YES | YES | NOT TESTED |
+| Wallet / billing | YES | YES (PG concurrency 11/11) | NOT TESTED |
+
+### Super Admin
+- Local: PASS (hidden `/admin` portal, separate session, 401 unauthenticated / 403 normal user, all admin screens exercised in Playwright).
+- Production: NOT TESTED (needs a super-admin account).
+
+### Test results (latest runs)
+| Check | Result |
+|---|---|
+| Backend pytest | 421 passed, 16 skipped, 2 warnings |
+| Frontend Vitest | 75 passed (11 files) |
+| TypeScript | 0 errors |
+| ESLint / production build / Playwright | PASS at the last full run (not rerun in this pass; Playwright 17 passed) |
+
+### Open items
+| Item | Status |
+|---|---|
+| Google OAuth end-to-end (production + local) | PENDING (origin added; waiting for Google propagation and an interactive sign-in) |
+| Production test-account creation | BLOCKED pending approval |
+| Upstash Redis credential rotation | BLOCKED pending approval |
+| CORS for the production origin | PASS (preflight 200, credentials true; foreign origin rejected 400) |
+
+No application code or production configuration was changed for this audit.
+
+## Upstash Redis credential rotation (2026-12-18)
+
+Database: BUILDATHON (Upstash, TCP, TLS). Endpoint hostname only: `superb-chicken-103073.upstash.io:6379`.
+No credential or complete connection URL is recorded here.
+
+| Item | Status | Evidence |
+|---|---|---|
+| Upstash credential rotated | **PASS** | Operator action in the Upstash dashboard |
+| Existing Render `REDIS_URL` updated | **PASS** | Operator action on the `ai-provider-gateway` service (no duplicate variable) |
+| Render backend redeployed | **PASS** | Live metric behaviour changed after the deploy |
+| TLS Redis authentication | **PASS** | Store gauge 1 and shared counters observed |
+| `gateway_rate_limit_store_up{backend="redis"}` | **PASS** | `1` before and after two requests |
+| `gateway_rate_limit_store_failures_total` | **PASS** | `0` → `0` (no increase) |
+| Consecutive request `X-RateLimit-Remaining` | **PASS** | `599`, then `598` (limit 600) |
+| `GET /health/live` | **PASS** | HTTP 200 |
+| `GET /health/ready` | **PASS** | HTTP 200 |
+| Production Redis-backed rate limiting | **PASS** | Shared counter across requests proves the Redis store |
+
+Redis status: **PASS**. The historical credential exposure is mitigated by the rotation;
+Git history was not rewritten (would require explicit approval and a force push).
