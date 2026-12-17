@@ -230,3 +230,28 @@ No fake tokens were used and no authentication was disabled. Email/password logi
 - Playwright was **not** rerun for this change (not claimed).
 - Status: refresh lifecycle **PASS (local)**; production verification **BLOCKED** on
   Vercel Deployment Protection, Render CORS, Redis rotation and Google OAuth configuration.
+
+## Google OAuth production check (2026-12-17)
+
+Evidence gathered: `@react-oauth/google` `GoogleLogin` in `LoginPage.tsx`/`RegisterPage.tsx` reading
+`VITE_GOOGLE_CLIENT_ID`; backend `POST /auth/google` verifying the ID token with
+`google.oauth2.id_token.verify_oauth2_token` against `GOOGLE_CLIENT_ID`; local frontend/backend client
+IDs verified identical (72-char Web client format); invalid token → 401. The operator added the
+production origin `https://ai-provider-gateway-xpru.vercel.app` plus localhost origins in Google Cloud Console.
+
+| Check | Status | Evidence |
+|---|---|---|
+| Google OAuth Web Client | **PASS** | Web application client enabled (console screenshots) |
+| Authorized JavaScript origins | **PASS** | localhost, 127.0.0.1, tunnel, production Vercel origin listed |
+| Frontend client ID | **PASS** | Web-client format, no quotes/whitespace |
+| Backend client ID | **PASS** | Same value as frontend (compared without printing) |
+| Google Identity Services | **PASS** | Button renders (GIS iframe observed) |
+| Credential callback | **NOT TESTED** | Requires an interactive account selection |
+| Backend token validation | **PASS** | Invalid token → 401 (live) |
+| Local Google login | **BLOCKED** | Needs an interactive sign-in after origin propagation |
+| Production Google login | **BLOCKED** | Same, on the Vercel origin |
+| Dashboard redirect | **NOT TESTED** | Depends on a successful sign-in |
+| Session refresh | **PASS (code+tests)** | Single-flight refresh committed (`9280831`); live check pending |
+
+No code defect is evidenced; the remaining step is an interactive sign-in in the browser after Google
+propagates the origin changes (minutes to hours). No secrets were printed and no production accounts were created.
