@@ -26,6 +26,9 @@
     --input: 240 5.9% 90%;
     --ring: 240 5.9% 10%;
     --radius: 0.5rem;
+    /* Brand accent: used sparingly for highlights, never for body text. */
+    --brand: 250 84% 58%;
+    --brand-foreground: 0 0% 100%;
   }
 
   .dark {
@@ -50,6 +53,8 @@
     --border: 240 3.7% 15.9%;
     --input: 240 3.7% 15.9%;
     --ring: 240 4.9% 83.9%;
+    --brand: 250 92% 70%;
+    --brand-foreground: 240 10% 3.9%;
   }
 }
 
