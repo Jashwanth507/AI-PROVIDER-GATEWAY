@@ -469,8 +469,10 @@ def create_catalogue_model(
         is_active=is_active,
     )
     session.add(model)
+    # Flush only: the caller commits once, together with its audit-log row,
+    # so the change and its audit entry land in one transaction.
     try:
-        session.commit()
+        session.flush()
     except IntegrityError as exc:
         session.rollback()
         raise ModelAlreadyExistsError(model_name) from exc
@@ -488,8 +490,10 @@ def update_catalogue_model(
     for field, value in changes.items():
         setattr(model, field, value)
 
+    # Flush only: the caller commits once, together with its audit-log row,
+    # so the change and its audit entry land in one transaction.
     try:
-        session.commit()
+        session.flush()
     except IntegrityError as exc:
         session.rollback()
         raise ModelAlreadyExistsError(model.model_name) from exc
