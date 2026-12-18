@@ -71,7 +71,12 @@ export function formatMoney(
 ): string {
   const parsed = parseDecimal(value);
   if (!parsed) return PLACEHOLDER;
-  const rounded = roundToTwo(parsed.integer, parsed.fraction);
+  let rounded = roundToTwo(parsed.integer, parsed.fraction);
+  // A real but tiny amount (e.g. a 454-token request costing 0.0036) must not
+  // read as 0.00: keep up to 6 significant fraction digits instead.
+  if (/^0*$/.test(rounded.integer + rounded.fraction) && /[1-9]/.test(parsed.fraction)) {
+    rounded = { integer: "0", fraction: parsed.fraction.slice(0, 6).replace(/0+$/, "").padEnd(2, "0") };
+  }
   const integerBig = BigInt(rounded.integer);
   const locale = currency === "INR" ? "en-IN" : "en-US";
   const grouped = new Intl.NumberFormat(locale, { useGrouping: true }).format(integerBig);
