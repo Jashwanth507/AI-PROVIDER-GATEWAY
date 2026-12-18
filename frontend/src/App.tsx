@@ -2,6 +2,7 @@ import { Route, Routes } from "react-router-dom";
 
 import { ProtectedRoute } from "@/auth/ProtectedRoute";
 import { ApiKeyGate } from "@/components/ApiKeyGate";
+import { SectionRedirect } from "@/components/SectionRedirect";
 import { AdminLayout } from "@/layouts/AdminLayout";
 import { UserLayout } from "@/layouts/UserLayout";
 import { AdminLoginPage } from "@/pages/AdminLoginPage";
@@ -42,6 +43,10 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<LandingPage />} />
+      <Route path="/pricing" element={<SectionRedirect section="pricing" />} />
+      <Route path="/features" element={<SectionRedirect section="features" />} />
+      <Route path="/docs" element={<SectionRedirect section="developers" />} />
+      <Route path="/developers" element={<SectionRedirect section="developers" />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/admin/login" element={<AdminLoginPage />} />
