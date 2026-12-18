@@ -1,5 +1,15 @@
 # Deployment Readiness Checklist
 
+> **Current status (2026-12-18): deployed and live.** Website
+> https://ai-provider-gateway-xpru.vercel.app (Vercel), API
+> https://ai-provider-gateway-1.onrender.com (Render, migrations run at boot),
+> database on Supabase. CORS is set for the Vercel origin, Top Billing is the
+> active provider and Claude Fable 5 has an active price. End-to-end browser
+> results are in the README "Production verification (2026-12-18)" table. The
+> checklist below is the earlier pre-hosting review and is kept for history;
+> items still open there (alerting destination, Prometheus server, live
+> Razorpay, admin MFA, custom domain) remain open.
+
 **Status: NOT production-ready — unverified.** This checklist is separate
 from Step 6 (provider adapters), which is formally closed for configured
 providers in `docs/live-provider-and-supabase-verification.md` §F. Nothing

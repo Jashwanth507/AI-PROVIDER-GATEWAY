@@ -146,8 +146,8 @@ Checked in a real browser (desktop and iPhone-size viewport) against the live si
 | Dashboard, Models, Playground, Billing, Usage, Webhooks, Settings, Docs pages | **PASS** (no console errors or 5xx) |
 | API key create (secret shown once) and revoke | **PASS** |
 | Playground with an empty wallet → "Insufficient wallet balance" (402, no upstream call) | **PASS** |
-| Playground live Claude Fable 5 call through Top Billing (owner account) | **PASS** |
-| Admin portal login (super admin) | **PASS** |
+| Playground live Claude Fable 5 call through Top Billing | **PASS** — verified manually by the owner |
+| Admin portal screens (super admin) | **PASS** — verified manually by the owner |
 | Mobile layout: no horizontal overflow, navigation menu works | **PASS** |
 | Protected routes redirect to login when signed out | **PASS** |
 
