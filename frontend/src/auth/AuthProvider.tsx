@@ -113,8 +113,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         method: "POST",
         body: { email, password },
         token: null,
+        timeoutMs: 30_000,
       });
-      const me = await apiRequest<UserResponse>("/auth/me", { token: token.access_token });
+      const me = await apiRequest<UserResponse>("/auth/me", {
+        token: token.access_token,
+        timeoutMs: 30_000,
+      });
       if (target === "admin" && me.role !== "super_admin") {
         throw new ApiError("Not authorized: a super admin account is required.", {
           status: 403,

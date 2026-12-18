@@ -322,3 +322,42 @@ No credential or complete connection URL is recorded here.
 
 Redis status: **PASS**. The historical credential exposure is mitigated by the rotation;
 Git history was not rewritten (would require explicit approval and a force push).
+
+## P01/P02 registration and login "Network error" (2026-12-17)
+
+### Evidence (production, read-only)
+- 21:12 UTC: `GET /health/ready` on Render returned Render's own *"Application loading / Service waking up"*
+  interstitial for ~50 s before the API answered `ready` (database ok). That page carries no CORS headers, so a
+  browser `fetch` from the Vercel origin fails exactly like a network outage and `mapApiError` showed
+  *"Network error: Could not reach the API"* (matches the user's two `/register` screenshots).
+- 21:28 UTC: an admin sign-in failure with a frontend-generated id (`fe-…`) happened while the backend was
+  warm. Code review found that **unhandled exceptions bypassed CORS**: Starlette renders them in
+  `ServerErrorMiddleware`, outside `CORSMiddleware`, so any unexpected 500 also looked like a network error.
+  Reproduced locally by `backend/tests/test_unhandled_errors_cors.py` (fails before the fix, passes after).
+- Production `/login` shows *"Google sign-in is not configured (set VITE_GOOGLE_CLIENT_ID)"*, so the current
+  Vercel build has **no `VITE_GOOGLE_CLIENT_ID`** (supersedes the "button renders" row above, which was local).
+
+### Fixes
+| Item | Status | Implementation |
+|---|---|---|
+| P01 root cause | **FIXED (code), deploy pending** | Cold start (Render free tier) + CORS-less 500s; both handled |
+| Backend 500s keep CORS | **FIXED** | `UnhandledExceptionMiddleware` (innermost) returns a JSON 500 with request id, no exception text |
+| P02 readiness integration | **FIXED** | `lib/readiness.ts` (bounded exp. backoff + jitter, budget 90 s, abortable, 60 s ready cache) + `useBackendReadiness`; probe starts on page load so the server wakes while the user types |
+| Connection states | **FIXED** | connecting / waking / retrying / ready / offline / timeout banner with manual Retry (`ConnectionStatus`) on Register, Login and Admin login |
+| Duplicate-submit prevention | **FIXED** | synchronous in-flight guard + disabled button |
+| Ambiguous registration | **FIXED** | POST has a 30 s timeout; a timeout/dropped connection is never retried automatically; the user gets "Check if my account exists" (a sign-in attempt, which creates nothing) or "Go to sign in" |
+| Error distinction | **FIXED** | offline, server not ready, timeout, duplicate email (field error), server validation (field error), wrong password, rate limit, server error |
+| Frontend/backend password rule | **FIXED** | frontend minimum aligned to backend `PASSWORD_MIN_LENGTH = 8` |
+| Mojibake (`??`, `???`) on Login/Register | **FIXED** | restored `·`, `…`, `•` |
+| Google sign-in when unconfigured | **FIXED** | developer message removed; the Google button and divider render only when `VITE_GOOGLE_CLIENT_ID` is set |
+| Google sign-in in production | **BLOCKED** | Vercel → Settings → Environment Variables: add `VITE_GOOGLE_CLIENT_ID` (same Web client id as Render `GOOGLE_CLIENT_ID`), then redeploy |
+
+### Tests (this change, run in a clean clone of `bb2113d` + diff)
+| Suite | Before | After |
+|---|---|---|
+| Backend pytest | 421 passed, 16 skipped | **424 passed, 16 skipped** |
+| Frontend Vitest | 75 passed | **107 passed** |
+| TypeScript / ESLint | 0 / 0 | **0 / 0** |
+| Vite build | ok | **ok** |
+| Playwright (no-backend specs) | — | **`login.spec` 4 + new `cold-start.spec` 2 passed** |
+| Playwright seeded-stack specs | — | **NOT RUN** (need seeded backend + Postgres) |

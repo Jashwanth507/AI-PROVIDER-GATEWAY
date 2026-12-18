@@ -157,4 +157,62 @@ describe("refresh flow", () => {
     expect(handler).not.toHaveBeenCalled();
     setRefreshHandler(null);
   });
+
+  it("marks a dropped connection as network_error", async () => {
+    fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
+    await expect(apiRequest("/auth/register", { method: "POST", body: {} })).rejects.toMatchObject({
+      status: 0,
+      code: "network_error",
+    });
+  });
+
+  it("aborts after timeoutMs and reports code timeout", async () => {
+    vi.useFakeTimers();
+    try {
+      fetchMock.mockImplementation(
+        (_url: string, init: RequestInit) =>
+          new Promise((_resolve, reject) => {
+            init.signal?.addEventListener("abort", () =>
+              reject(new DOMException("Aborted", "AbortError")),
+            );
+          }),
+      );
+      const pending = apiRequest("/auth/register", { method: "POST", body: {}, timeoutMs: 1000 });
+      const assertion = expect(pending).rejects.toMatchObject({ status: 0, code: "timeout" });
+      await vi.advanceTimersByTimeAsync(1000);
+      await assertion;
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("still rethrows a caller abort as AbortError when a timeout is set", async () => {
+    const controller = new AbortController();
+    fetchMock.mockImplementation(
+      (_url: string, init: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init.signal?.addEventListener("abort", () =>
+            reject(new DOMException("Aborted", "AbortError")),
+          );
+        }),
+    );
+    const pending = apiRequest("/x", { signal: controller.signal, timeoutMs: 60_000 });
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+  });
+
+  it("carries the validation param from the error envelope", async () => {
+    fetchMock.mockResolvedValue(
+      fakeResponse({
+        status: 422,
+        body: { error: { message: "Password too weak", code: "invalid_request", param: "password" } },
+      }),
+    );
+    await expect(apiRequest("/auth/register", { method: "POST", body: {} })).rejects.toMatchObject({
+      status: 422,
+      param: "password",
+    });
+  });
 });
+

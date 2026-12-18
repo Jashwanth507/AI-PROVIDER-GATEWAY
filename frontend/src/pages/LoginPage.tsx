@@ -1,7 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { GoogleLogin } from "@react-oauth/google";
 import { Eye, EyeOff } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -11,10 +11,13 @@ import { ArrowRight, KeyRound, ShieldCheck, Waypoints } from "lucide-react";
 import { mapApiError } from "@/api/errors";
 import { useAuth } from "@/auth/auth-context";
 import { AppLogo } from "@/components/AppLogo";
+import { ConnectionStatus } from "@/components/ConnectionStatus";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useBackendReadiness } from "@/hooks/use-backend-readiness";
+import { loginErrorMessage } from "@/lib/auth-errors";
 
 const schema = z.object({
   email: z.string().email("Enter a valid email address"),
@@ -31,13 +34,21 @@ export function LoginPage() {
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from;
   const message = (location.state as { message?: string } | null)?.message;
+  const prefillEmail = (location.state as { email?: string } | null)?.email ?? "";
   const [showPassword, setShowPassword] = useState(false);
+  const [phase, setPhase] = useState<"idle" | "waiting" | "submitting">("idle");
+  const [formError, setFormError] = useState<string | null>(null);
+  const inFlight = useRef(false);
+  const readiness = useBackendReadiness();
 
   const {
     register,
     handleSubmit,
-    formState: { errors, isSubmitting },
-  } = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: { email: "", password: "" } });
+    formState: { errors },
+  } = useForm<FormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: { email: prefillEmail, password: "" },
+  });
 
   useEffect(() => {
     if (status === "authenticated") {
@@ -46,14 +57,29 @@ export function LoginPage() {
   }, [status, from, navigate]);
 
   const onSubmit = handleSubmit(async (values) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setFormError(null);
     try {
+      setPhase("waiting");
+      const ready = await readiness.ensureReady();
+      if (ready === "aborted") return;
+      if (ready !== "ready") {
+        setFormError(
+          ready === "offline"
+            ? "You appear to be offline. Check your connection and try again."
+            : "The server is not reachable yet. Press Retry above, then sign in again.",
+        );
+        return;
+      }
+      setPhase("submitting");
       await login(values.email, values.password);
       toast.success("Signed in");
     } catch (error) {
-      const mapped = mapApiError(error);
-      toast.error(mapped.title, {
-        description: mapped.requestId ? `${mapped.message} (request ${mapped.requestId})` : mapped.message,
-      });
+      setFormError(loginErrorMessage(error));
+    } finally {
+      inFlight.current = false;
+      setPhase("idle");
     }
   });
 
@@ -95,7 +121,7 @@ export function LoginPage() {
             </li>
           </ul>
         </div>
-        <p className="text-xs text-primary-foreground/50">Prepaid billing ?? reconciliation ?? observability</p>
+        <p className="text-xs text-primary-foreground/50">Prepaid billing · reconciliation · observability</p>
       </div>
 
       <div className="flex flex-col">
@@ -116,7 +142,8 @@ export function LoginPage() {
                 {message}
               </p>
             )}
-            <form onSubmit={onSubmit} className="space-y-4" noValidate>
+            <ConnectionStatus state={readiness.state} onRetry={() => void readiness.retry()} />
+            <form onSubmit={onSubmit} className="space-y-4" noValidate aria-busy={phase !== "idle"}>
               <div className="space-y-2">
                 <Label htmlFor="email">Email</Label>
                 <Input
@@ -141,7 +168,7 @@ export function LoginPage() {
                     id="password"
                     type={showPassword ? "text" : "password"}
                     autoComplete="current-password"
-                    placeholder="????????????????????????"
+                    placeholder="••••••••"
                     aria-invalid={Boolean(errors.password)}
                     aria-describedby={errors.password ? "password-error" : undefined}
                     {...register("password")}
@@ -161,33 +188,40 @@ export function LoginPage() {
                   </p>
                 )}
               </div>
-              <Button type="submit" className="w-full" disabled={isSubmitting}>
-                {isSubmitting ? "Signing in???" : "Sign in"}
+              {formError && (
+                <p
+                  className="rounded-md border border-destructive/40 bg-destructive/10 p-2.5 text-sm text-destructive"
+                  role="alert"
+                  data-testid="login-error"
+                >
+                  {formError}
+                </p>
+              )}
+              <Button type="submit" className="w-full" disabled={phase !== "idle"}>
+                {phase === "waiting" ? "Waiting for server…" : phase === "submitting" ? "Signing in…" : "Sign in"}
               </Button>
             </form>
 
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <div className="h-px flex-1 bg-border" />
-              or
-              <div className="h-px flex-1 bg-border" />
-            </div>
-
-            {GOOGLE_CLIENT_ID ? (
-              <div className="flex justify-center">
-                <GoogleLogin
-                  onSuccess={(response) => void onGoogle(response.credential)}
-                  onError={() => toast.error("Google sign-in failed")}
-                  theme="outline"
-                  size="large"
-                  text="continue_with"
-                  shape="rectangular"
-                  width="320"
-                />
-              </div>
-            ) : (
-              <p className="text-center text-xs text-muted-foreground">
-                Google sign-in is not configured (set VITE_GOOGLE_CLIENT_ID).
-              </p>
+            {/* Google sign-in only renders when a client id is configured. */}
+            {GOOGLE_CLIENT_ID && (
+              <>
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <div className="h-px flex-1 bg-border" />
+                  or
+                  <div className="h-px flex-1 bg-border" />
+                </div>
+                <div className="flex justify-center">
+                  <GoogleLogin
+                    onSuccess={(response) => void onGoogle(response.credential)}
+                    onError={() => toast.error("Google sign-in failed. Please use email and password.")}
+                    theme="outline"
+                    size="large"
+                    text="continue_with"
+                    shape="rectangular"
+                    width="320"
+                  />
+                </div>
+              </>
             )}
 
             <p className="text-center text-sm text-muted-foreground">

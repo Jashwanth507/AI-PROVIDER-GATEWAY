@@ -21,6 +21,7 @@ from app.core.middleware import (
     RequestBodyLimitMiddleware,
     RequestContextMiddleware,
     SecurityHeadersMiddleware,
+    UnhandledExceptionMiddleware,
 )
 from app.db.session import dispose_engine
 from app.integrations.top_billing.dependency import close_top_billing_client
@@ -86,6 +87,9 @@ def create_app() -> FastAPI:
         return {"service": "ai-gateway", "status": "ok", "docs": "/docs"}
 
     # Added first so CORS remains the outermost middleware (headers on errors).
+    # Innermost: unhandled exceptions become JSON 500s that still pass back
+    # through CORS (otherwise browsers report them as network errors).
+    app.add_middleware(UnhandledExceptionMiddleware)
     app.add_middleware(
         RequestBodyLimitMiddleware,
         max_bytes=settings.max_request_body_bytes,

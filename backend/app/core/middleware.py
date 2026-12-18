@@ -1,5 +1,6 @@
 """HTTP middleware: gateway request correlation and body-size limits."""
 
+import logging
 import uuid
 
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -10,6 +11,40 @@ from app.core import log_context
 from app.core.config import settings
 from app.core.errors import openai_error_body
 from app.core.rate_limit import check_rate, identity_for, limiter, record_rejection
+
+
+logger = logging.getLogger(__name__)
+
+
+class UnhandledExceptionMiddleware(BaseHTTPMiddleware):
+    """Turn an unhandled exception into a JSON 500 *inside* the CORS layer.
+
+    Starlette renders unhandled exceptions in ServerErrorMiddleware, which sits
+    outside every user middleware, so those 500s carried no CORS headers. A
+    browser then hides the response entirely and the UI can only report a
+    generic "Failed to fetch" / network error. Catching here keeps the CORS,
+    request-id and security headers on the response and never leaks the
+    exception text or traceback to the client.
+    """
+
+    async def dispatch(self, request: Request, call_next) -> Response:
+        try:
+            return await call_next(request)
+        except Exception:
+            request_id = getattr(request.state, "gateway_request_id", None)
+            logger.exception(
+                "Unhandled error on %s %s", request.method, request.url.path
+            )
+            return JSONResponse(
+                status_code=500,
+                content=openai_error_body(
+                    "Internal server error. Please retry; quote the request id "
+                    "if the problem persists.",
+                    "server_error",
+                    "internal_error",
+                    request_id=request_id,
+                ),
+            )
 
 
 class RequestContextMiddleware(BaseHTTPMiddleware):
