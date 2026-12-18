@@ -59,27 +59,39 @@ export function ModelCombobox({
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
 
+  // Pricing is known once at least one price row has loaded. Until then no
+  // model is marked unavailable, so a slow pricing call never blocks the picker.
+  const pricingKnown = Object.keys(prices).length > 0;
   const options = useMemo(
     () =>
-      models.map((model) => {
-        const price = prices[model.id];
-        const inputPer1k = perThousand(price?.inputPerMillion);
-        const outputPer1k = perThousand(price?.outputPerMillion);
-        return {
-          id: model.id,
-          name: model.model_name,
-          displayName: model.display_name,
-          family: familyOf(model.model_name),
-          inputPer1k,
-          outputPer1k,
-          free: Boolean(price && Number(price.inputPerMillion) === 0 && Number(price.outputPerMillion) === 0),
-          mock: model.provider_is_mock,
-        };
-      }),
-    [models, prices],
+      models
+        .map((model) => {
+          const price = prices[model.id];
+          const inputPer1k = perThousand(price?.inputPerMillion);
+          const outputPer1k = perThousand(price?.outputPerMillion);
+          return {
+            id: model.id,
+            name: model.model_name,
+            displayName: model.display_name,
+            family: familyOf(model.model_name),
+            inputPer1k,
+            outputPer1k,
+            free: Boolean(price && Number(price.inputPerMillion) === 0 && Number(price.outputPerMillion) === 0),
+            mock: model.provider_is_mock,
+            // The gateway rejects calls to a model without a price
+            // ("Pricing is not configured for this model").
+            unavailable: pricingKnown && !price,
+          };
+        })
+        // Usable models first; order is otherwise preserved.
+        .sort((a, b) => Number(a.unavailable) - Number(b.unavailable)),
+    [models, prices, pricingKnown],
   );
 
-  const selected = options.find((option) => option.name === value) ?? options[0];
+  const selected =
+    options.find((option) => option.name === value) ??
+    options.find((option) => !option.unavailable) ??
+    options[0];
   const filtered = useMemo(() => {
     const needle = search.trim().toLowerCase();
     if (!needle) return options;
@@ -159,9 +171,12 @@ export function ModelCombobox({
                         type="button"
                         role="option"
                         aria-selected={option.name === selected?.name}
+                        aria-disabled={option.unavailable || undefined}
+                        disabled={option.unavailable}
+                        title={option.unavailable ? "Not available yet: an administrator has not set a price for this model." : undefined}
                         onClick={() => choose(option.name)}
                         className={cn(
-                          "flex w-full items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground",
+                          "flex w-full items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent",
                           option.name === selected?.name && "bg-accent/60",
                         )}
                       >
@@ -176,7 +191,13 @@ export function ModelCombobox({
                           {option.free && <Badge variant="success">free</Badge>}
                         </span>
                         <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                          {option.inputPer1k ? `₹${option.inputPer1k} / ₹${option.outputPer1k} per 1K` : "no price"}
+                          {option.inputPer1k
+                            ? `₹${option.inputPer1k} / ₹${option.outputPer1k} per 1K`
+                            : option.free
+                              ? ""
+                              : option.unavailable
+                                ? "not available yet"
+                                : "no price"}
                         </span>
                       </button>
                     ))}
