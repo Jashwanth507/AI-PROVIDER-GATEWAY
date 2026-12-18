@@ -2,7 +2,8 @@ import { AlertCircle, CreditCard, Plus, RefreshCw, Wallet as WalletIcon } from "
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
-import { ApiError, mapApiError } from "@/api/errors";import { useCreateTopup, useTopups } from "@/hooks/use-topups";
+import { ApiError, mapApiError } from "@/api/errors";
+import { useCreateTopup, useTopups } from "@/hooks/use-topups";
 import { useReservations, useTransactions } from "@/hooks/use-transactions";
 import { useWallet } from "@/hooks/use-wallet";
 import { formatMoney } from "@/lib/money";
@@ -15,6 +16,8 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 
 const PAGE_SIZE = 50;
+
+const PRESET_AMOUNTS = ["100", "500", "1000", "2500"] as const;
 
 const LEDGER_TYPES = ["all", "credit", "debit", "reservation", "release", "settlement"] as const;
 
@@ -153,6 +156,20 @@ export function BillingPage() {
               value={amount}
               onChange={(event) => setAmount(event.target.value)}
             />
+          </div>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Quick amounts">
+            {PRESET_AMOUNTS.map((preset) => (
+              <Button
+                key={preset}
+                type="button"
+                variant={amount === preset ? "default" : "outline"}
+                size="sm"
+                aria-pressed={amount === preset}
+                onClick={() => setAmount(preset)}
+              >
+                {formatMoney(preset, currency)}
+              </Button>
+            ))}
           </div>
           <Button onClick={startTopup} disabled={createTopup.isPending}>
             <CreditCard className="h-4 w-4" /> {createTopup.isPending ? "Creating order…" : "Pay with Razorpay"}
