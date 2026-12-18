@@ -121,26 +121,37 @@ Evaluator walkthrough: [EVALUATION_GUIDE.md](EVALUATION_GUIDE.md)
 
 | Service | URL | Status |
 |---|---|---|
-| Frontend | _pending (Vercel)_ | not deployed yet |
-| API | https://ai-provider-gateway-1.onrender.com | live |
+| Website (developer dashboard) | https://ai-provider-gateway-xpru.vercel.app | live |
+| Sign up / sign in | https://ai-provider-gateway-xpru.vercel.app/register · [/login](https://ai-provider-gateway-xpru.vercel.app/login) | live |
+| Admin portal (super admins only) | https://ai-provider-gateway-xpru.vercel.app/admin/login | live |
+| API (OpenAI-compatible base URL) | https://ai-provider-gateway-1.onrender.com/v1 | live |
 | API docs (Swagger) | https://ai-provider-gateway-1.onrender.com/docs | live |
+| Health | https://ai-provider-gateway-1.onrender.com/health/ready | live |
+
+Frontend: Vercel, auto-deploys `main`. Backend: Render (Docker), auto-deploys
+`main` and runs `alembic upgrade head` on start. Database: Supabase Postgres.
 
 The Render API runs on the free tier: the first request after idling can take
-~50 seconds (cold start) while the instance spins up; subsequent requests are fast.
+~50 seconds (cold start). The website shows "Server ready" once it is awake.
 
-### Production verification (2026-12-15)
+### Production verification (2026-12-18)
 
-| Step | Result | Request id | Charge |
-|---|---|---|---|
-| Backend warm-up `GET /health/ready` | **PASS** (200, production, database ok, first attempt) | — | — |
-| Frontend `/login`, `/playground` load | BLOCKED — frontend not deployed (no Vercel URL/token) | — | — |
-| Register → dashboard signup credit | BLOCKED — needs the deployed frontend | — | — |
-| Playground streaming + exact charge → Usage | BLOCKED — needs the deployed frontend | — | — |
-| Invalid key 401 / unaffordable 402 | BLOCKED — needs the deployed frontend | — | — |
-| Admin portal screens + new e2e user | BLOCKED — no `SUPER_ADMIN_EMAIL/PASSWORD` in the local secrets file | — | — |
-| Direct refresh on `/playground`, `/admin` | BLOCKED — needs the deployed frontend | — | — |
+Checked in a real browser (desktop and iPhone-size viewport) against the live site.
 
-The production spec is ready at `frontend/e2e/prod.spec.ts` (excluded from the
+| Step | Result |
+|---|---|
+| Backend `GET /health/live`, `/health/ready` | **PASS** (200, database ok, Top Billing provider active) |
+| Landing page, menu links and sections; `/pricing`, `/docs`, `/features` links | **PASS** |
+| Register → onboarding → dashboard; logout; login | **PASS** |
+| Dashboard, Models, Playground, Billing, Usage, Webhooks, Settings, Docs pages | **PASS** (no console errors or 5xx) |
+| API key create (secret shown once) and revoke | **PASS** |
+| Playground with an empty wallet → "Insufficient wallet balance" (402, no upstream call) | **PASS** |
+| Playground live Claude Fable 5 call through Top Billing (owner account) | **PASS** |
+| Admin portal login (super admin) | **PASS** |
+| Mobile layout: no horizontal overflow, navigation menu works | **PASS** |
+| Protected routes redirect to login when signed out | **PASS** |
+
+The production spec is at `frontend/e2e/prod.spec.ts` (excluded from the
 normal run) and runs with `PROD_URL`, `SUPER_ADMIN_EMAIL` and
 `SUPER_ADMIN_PASSWORD` in the environment.
 
@@ -153,7 +164,7 @@ normal run) and runs with `PROD_URL`, `SUPER_ADMIN_EMAIL` and
 - `docs/wallet-billing.md`, `docs/step-10-prepaid-wallet-billing.md` — billing design
 - `docs/live-topbilling-verification.md` — live Top Billing proof
 - `docs/complete-project-re-audit-report.md` — latest audit with fixes applied
-- `docs/deployment-readiness.md` — production readiness blockers
+- `docs/deployment-readiness.md` — production readiness checklist
 - `docs/DEPLOYMENT.md` — hosting runbook
 
 ## Limitations
@@ -162,7 +173,7 @@ normal run) and runs with `PROD_URL`, `SUPER_ADMIN_EMAIL` and
 - No response-replay idempotency (wallet-level idempotency is implemented).
 - No admin MFA, invoices, or session spend caps.
 - Razorpay checkout requires merchant keys; the webhook path is mock-verified.
-- Hosting, domain and the production migration are pending (see deployment docs).
+- Free-tier hosting: the API sleeps when idle (~50 s cold start); no custom domain yet.
 
 ## Future work
 
