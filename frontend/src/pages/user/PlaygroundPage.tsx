@@ -137,7 +137,6 @@ export function PlaygroundPage() {
 
   const selected = useMemo(() => APIS.find((api) => api.value === kind)!, [kind]);
   const selectedModel = models.data?.data.find((entry) => entry.model_name === model || entry.public_model_id === model);
-  const activeModel = model || models.data?.data[0]?.model_name || "";
   const publicPricing = usePublicPricing();
   const modelPrices = useMemo(
     () =>
@@ -153,6 +152,11 @@ export function PlaygroundPage() {
       ),
     [publicPricing.data],
   );
+  // Default to the first model that can actually be called (has a price).
+  const pricingKnown = Object.keys(modelPrices).length > 0;
+  const firstUsable =
+    models.data?.data.find((entry) => !pricingKnown || modelPrices[entry.id]) ?? models.data?.data[0];
+  const activeModel = model || firstUsable?.model_name || "";
   const snippet = useMemo(
     () =>
       buildSnippet(
