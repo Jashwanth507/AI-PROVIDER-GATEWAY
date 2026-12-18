@@ -74,17 +74,43 @@ export interface RequestOptions {
   signal?: AbortSignal;
   /** Override the ambient token (used by the login call itself). */
   token?: string | null;
+  /**
+   * Abort the request after this many milliseconds and throw an `ApiError`
+   * with status 0 and code "timeout". The outcome of a timed-out request is
+   * unknown: the server may still have processed it.
+   */
+  timeoutMs?: number;
   /** Internal: set after one refresh attempt to prevent retry loops. */
   _retried?: boolean;
 }
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = "GET", body, headers = {}, signal, token = authToken } = options;
+  const { method = "GET", body, headers = {}, signal, token = authToken, timeoutMs } = options;
   const requestId = generateRequestId();
 
   const finalHeaders: Record<string, string> = { "x-request-id": requestId, ...headers };
   if (body !== undefined) finalHeaders["Content-Type"] = "application/json";
   if (token) finalHeaders.Authorization = `Bearer ${token}`;
+
+  // Combine the caller's signal with an optional timeout so a timeout can be
+  // told apart from a caller abort.
+  let timedOut = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let requestSignal = signal;
+  let onCallerAbort: (() => void) | undefined;
+  if (timeoutMs !== undefined) {
+    const controller = new AbortController();
+    timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeoutMs);
+    if (signal) {
+      if (signal.aborted) controller.abort();
+      onCallerAbort = () => controller.abort();
+      signal.addEventListener("abort", onCallerAbort, { once: true });
+    }
+    requestSignal = controller.signal;
+  }
 
   let response: Response;
   try {
@@ -92,13 +118,27 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       method,
       headers: finalHeaders,
       body: body !== undefined ? JSON.stringify(body) : undefined,
-      signal,
+      signal: requestSignal,
       // Required for the HttpOnly refresh cookie on cross-origin requests.
       credentials: "include",
     });
   } catch (error) {
+    if (timedOut) {
+      throw new ApiError("The API did not respond in time.", {
+        status: 0,
+        code: "timeout",
+        requestId,
+      });
+    }
     if (error instanceof DOMException && error.name === "AbortError") throw error;
-    throw new ApiError("Network error: could not reach the API.", { status: 0, requestId });
+    throw new ApiError("Network error: could not reach the API.", {
+      status: 0,
+      code: "network_error",
+      requestId,
+    });
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+    if (onCallerAbort) signal?.removeEventListener("abort", onCallerAbort);
   }
 
   const headerRequestId =
@@ -132,7 +172,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     }
     const envelope = payload as
       | {
-          error?: { message?: string; code?: string };
+          error?: { message?: string; code?: string; param?: string | null };
           detail?: unknown;
           request_id?: string;
         }
@@ -148,6 +188,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       requestId: envelope?.request_id ?? headerRequestId,
       retryAfterSeconds,
       details: envelope?.detail,
+      param: envelope?.error?.param ?? undefined,
     });
   }
 

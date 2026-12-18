@@ -12,6 +12,8 @@ export class ApiError extends Error {
   readonly requestId?: string;
   readonly retryAfterSeconds?: number;
   readonly details?: unknown;
+  /** Field the server blamed for a validation error, e.g. "password". */
+  readonly param?: string;
 
   constructor(
     message: string,
@@ -21,6 +23,7 @@ export class ApiError extends Error {
       requestId?: string;
       retryAfterSeconds?: number;
       details?: unknown;
+      param?: string;
     },
   ) {
     super(message);
@@ -30,6 +33,7 @@ export class ApiError extends Error {
     this.requestId = options.requestId;
     this.retryAfterSeconds = options.retryAfterSeconds;
     this.details = options.details;
+    this.param = options.param;
   }
 }
 
@@ -59,6 +63,14 @@ export function mapApiError(error: unknown): MappedError {
   const requestId = error.requestId;
   switch (error.status) {
     case 0:
+      if (error.code === "timeout") {
+        return {
+          title: "Request timed out",
+          message: "The server took too long to respond. Please retry.",
+          action: "retry",
+          requestId,
+        };
+      }
       return {
         title: "Network error",
         message: "Could not reach the API. Check your connection and retry.",
