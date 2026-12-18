@@ -24,8 +24,9 @@ _session_factory: sessionmaker | None = None
 def _engine_options() -> dict:
     """Connection pool options for PostgreSQL.
 
-    ``prepare_threshold=0`` disables psycopg server-side prepared
-    statements: behind Supabase's transaction-mode pooler a prepared
+    ``prepare_threshold=None`` disables psycopg server-side prepared
+    statements. (``0`` does the opposite: it prepares *every* query on first
+    use.) Behind Supabase's transaction-mode pooler a prepared
     statement may land on a different server connection than the one that
     prepared it, which fails. The app keeps no session-level state
     (no advisory locks, temp tables, or SET SESSION usage in app code),
@@ -38,7 +39,7 @@ def _engine_options() -> dict:
         "max_overflow": settings.db_max_overflow,
         "pool_timeout": settings.db_pool_timeout,
         "pool_recycle": settings.db_pool_recycle,
-        "connect_args": {"prepare_threshold": 0},
+        "connect_args": {"prepare_threshold": None},
     }
 
 

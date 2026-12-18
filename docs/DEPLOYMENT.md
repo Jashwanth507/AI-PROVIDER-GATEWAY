@@ -18,7 +18,7 @@ post-deploy smoke test. Nothing here contains secrets.
    to prefer direct/session mode; transaction mode also works because the app
    disables prepared statements.
 3. Pooler compatibility: the app uses psycopg with
-   `prepare_threshold=0` (`backend/app/db/session.py`), which is the psycopg
+   `prepare_threshold=None` (`backend/app/db/session.py`; note `0` would prepare every query), which is the psycopg
    equivalent of disabling the asyncpg/statement cache. Keep it.
 4. Build the URL with TLS:
    `postgresql+psycopg://postgres.<ref>:<password>@<pooler-host>:<port>/postgres?sslmode=require`
