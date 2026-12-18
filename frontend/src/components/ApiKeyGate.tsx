@@ -16,6 +16,10 @@ import { Skeleton } from "@/components/ui/skeleton";
  * "playground-…" key (24h, revocable under API Keys) is created with their JWT
  * and kept in memory only. Its plaintext is shown nowhere.
  */
+// One provisioning request at a time for the whole app, so a remount of the
+// gate (route change, auth refresh) can never mint a second key.
+let inFlight: Promise<{ api_key: string }> | null = null;
+
 export function ApiKeyGate({ children }: { children: ReactNode }) {
   const { apiKey, setApiKey } = useApiKey();
   const createKey = useCreateApiKey();
@@ -26,8 +30,10 @@ export function ApiKeyGate({ children }: { children: ReactNode }) {
     if (apiKey || provisioning.current) return;
     provisioning.current = true;
     setError(null);
-    createKey
-      .mutateAsync(temporaryKeyPayload())
+    inFlight ??= createKey.mutateAsync(temporaryKeyPayload()).finally(() => {
+      inFlight = null;
+    });
+    inFlight
       .then((created) => setApiKey(created.api_key))
       .catch((caught) => {
         const mapped = mapApiError(caught);
