@@ -188,7 +188,7 @@ export function PlaygroundPage() {
     setUsage(null);
     setDetail(null);
     if (!apiKey) {
-      toast.error("API key required", { description: "Create one under API Keys and connect it (kept in memory only)." });
+      toast.error("API key required", { description: "Create one under API Keys and connect it." });
       return;
     }
     const gatewayKey = apiKey;
@@ -306,12 +306,12 @@ export function PlaygroundPage() {
             <CardTitle className="flex items-center gap-2 text-base">
               <TerminalSquare className="h-4 w-4" aria-hidden /> Request
             </CardTitle>
-            <CardDescription>Credentials stay in memory only and are never stored.</CardDescription>
+            <CardDescription>The session key stays in this browser tab only and is cleared when you sign out.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="flex items-center justify-between gap-2 rounded-md border bg-muted/40 px-3 py-2 text-xs">
               <span className="flex items-center gap-1.5">
-                <KeyRound className="h-3.5 w-3.5" aria-hidden /> API key connected (memory only)
+                <KeyRound className="h-3.5 w-3.5" aria-hidden /> Session key connected (this tab only)
               </span>
               <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={clearApiKey}>
                 Disconnect
