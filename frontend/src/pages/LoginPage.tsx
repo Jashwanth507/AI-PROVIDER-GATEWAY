@@ -121,7 +121,7 @@ export function LoginPage() {
             </li>
           </ul>
         </div>
-        <p className="text-xs text-primary-foreground/50">Prepaid billing · reconciliation · observability</p>
+        <p className="text-xs text-primary-foreground/75">Prepaid billing · reconciliation · observability</p>
       </div>
 
       <div className="flex flex-col">
