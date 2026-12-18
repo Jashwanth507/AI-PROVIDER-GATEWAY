@@ -111,7 +111,7 @@ export function AdminWalletsPage() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b text-left text-xs uppercase tracking-wide text-muted-foreground">
-                    <th className="py-2 pr-4 font-medium">Tenant</th>
+                    <th className="py-2 pr-4 font-medium">Workspace</th>
                     <th className="py-2 pr-4 font-medium">Balance</th>
                     <th className="py-2 pr-4 font-medium">Reserved</th>
                     <th className="py-2 pr-4 font-medium">Status</th>
@@ -128,7 +128,10 @@ export function AdminWalletsPage() {
                         resetForm();
                       }}
                     >
-                      <td className="py-2 pr-4 font-mono text-xs">{entry.tenant_id.slice(0, 8)}…</td>
+                      <td className="py-2 pr-4">
+                        <div className="font-medium">{entry.tenant_name ?? "Unnamed workspace"}</div>
+                        <div className="font-mono text-xs text-muted-foreground">{entry.tenant_id.slice(0, 8)}…</div>
+                      </td>
                       <td className="py-2 pr-4 tabular-nums">{formatMoney(entry.balance, entry.currency)}</td>
                       <td className="py-2 pr-4 tabular-nums">{formatMoney(entry.reserved_balance, entry.currency)}</td>
                       <td className="py-2 pr-4">

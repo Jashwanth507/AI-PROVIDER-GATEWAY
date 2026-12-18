@@ -2858,6 +2858,8 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /** Tenant Name */
+            tenant_name?: string | null;
         };
         /** WalletTransactionList */
         WalletTransactionList: {
