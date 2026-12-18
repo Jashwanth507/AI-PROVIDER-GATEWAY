@@ -1,6 +1,14 @@
 import { formatCount, formatMoney, timeAgo } from "@/lib/money";
 
 describe("formatMoney", () => {
+  it("shows tiny non-zero charges instead of rounding them to 0.00", () => {
+    expect(formatMoney("0.003632", "INR")).toBe("₹0.003632");
+    expect(formatMoney("0.004500", "INR")).toBe("₹0.0045");
+    expect(formatMoney("-0.0012", "INR")).toBe("-₹0.0012");
+    expect(formatMoney("0.000000", "INR")).toBe("₹0.00");
+    expect(formatMoney("0.005", "INR")).toBe("₹0.01");
+  });
+
   it("formats INR with Indian digit grouping", () => {
     expect(formatMoney("1234567.891")).toBe("₹12,34,567.89");
   });
