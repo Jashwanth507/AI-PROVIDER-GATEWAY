@@ -101,3 +101,19 @@ def test_wallet_transactions_relationship(db_session: Session) -> None:
     assert wallet.transactions == [transaction]
     assert transaction.wallet.id == wallet.id
     assert transaction.tenant.id == tenant.id
+
+
+def test_admin_wallet_list_includes_workspace_name(client, db_session) -> None:
+    from sqlalchemy import select
+
+    from app.models import User, UserRole
+    from tests.auth_helpers import auth_header, login, register
+
+    assert register(client, email="owner@example.com", tenant_name="Owner Workspace").status_code == 201
+    user = db_session.scalar(select(User).where(User.email == "owner@example.com"))
+    user.role = UserRole.SUPER_ADMIN
+    db_session.commit()
+    token = login(client, email="owner@example.com")
+    response = client.get("/admin/wallets", headers=auth_header(token))
+    assert response.status_code == 200, response.text
+    assert "Owner Workspace" in [row["tenant_name"] for row in response.json()]

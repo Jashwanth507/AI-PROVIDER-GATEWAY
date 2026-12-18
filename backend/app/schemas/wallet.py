@@ -20,6 +20,9 @@ class WalletOut(BaseModel):
     currency: str
     status: str
     updated_at: datetime
+    # Admin listings only: the workspace (tenant) name, so an operator can
+    # tell wallets apart without decoding tenant ids.
+    tenant_name: str | None = None
 
 
 class WalletTransactionOut(BaseModel):

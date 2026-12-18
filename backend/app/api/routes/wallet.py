@@ -15,7 +15,7 @@ from app.auth.dependencies import (
     require_super_admin,
 )
 from app.db.session import get_db
-from app.models import ApiRequest, Transaction, TransactionType, Wallet
+from app.models import ApiRequest, Tenant, Transaction, TransactionType, Wallet
 from app.schemas.wallet import (
     AdminAdjustmentRequest,
     AdminCreditRequest,
@@ -174,7 +174,17 @@ def admin_list_wallets(
         .limit(limit)
         .offset(offset)
     ).all()
-    return [_wallet_out(wallet, db) for wallet in wallets]
+    names = dict(
+        db.execute(
+            select(Tenant.id, Tenant.name).where(
+                Tenant.id.in_([wallet.tenant_id for wallet in wallets])
+            )
+        ).all()
+    ) if wallets else {}
+    return [
+        _wallet_out(wallet, db).model_copy(update={"tenant_name": names.get(wallet.tenant_id)})
+        for wallet in wallets
+    ]
 
 
 @admin_router.get(
