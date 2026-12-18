@@ -536,3 +536,132 @@ def error_stats(
         "by_error_type": by_error_type,
         "by_status_code": by_status_code,
     }
+
+
+# ---------------------------------------------------------------------------
+# Tenant (developer) usage summary
+# ---------------------------------------------------------------------------
+# Developers see their own tenant's requests, tokens and *their* charges.
+# Provider costs and margin are deliberately excluded: those are the
+# operator's commercial data.
+
+
+def daily_series(
+    session: Session,
+    *,
+    tenant_id: uuid.UUID,
+    start: datetime,
+    end: datetime,
+) -> list[dict]:
+    """Requests, failures, tokens and charges per UTC day (only days with data)."""
+    start, end = normalize_range(start, end)
+    day = func.date(ApiRequest.created_at)
+    failed = _failed_condition()
+    base = _apply_filters(
+        select(
+            day.label("day"),
+            func.count().label("requests"),
+            func.sum(case((failed, 1), else_=0)).label("failed"),
+        ).group_by(day),
+        tenant_id=tenant_id, start=start, end=end, provider=None, model=None,
+    )
+    rows: dict[str, dict] = {}
+    for r in session.execute(base).mappings().all():
+        key = str(r["day"])
+        rows[key] = {
+            "date": key,
+            "requests": int(r["requests"] or 0),
+            "failed_requests": int(r["failed"] or 0),
+            "total_tokens": 0,
+            "charges_by_currency": [],
+        }
+
+    usage_join = and_(
+        UsageRecord.request_id == ApiRequest.request_id,
+        UsageRecord.tenant_id == ApiRequest.tenant_id,
+    )
+    token_stmt = _apply_filters(
+        select(day.label("day"), func.coalesce(func.sum(UsageRecord.total_tokens), 0).label("tokens"))
+        .select_from(ApiRequest).join(UsageRecord, usage_join)
+        .group_by(day),
+        tenant_id=tenant_id, start=start, end=end, provider=None, model=None,
+    )
+    for r in session.execute(token_stmt).mappings().all():
+        if str(r["day"]) in rows:
+            rows[str(r["day"])]["total_tokens"] = int(r["tokens"] or 0)
+
+    charge_stmt = _apply_filters(
+        select(day.label("day"), ApiRequest.currency, func.sum(ApiRequest.developer_charge).label("amount"))
+        .where(ApiRequest.developer_charge.is_not(None), ApiRequest.currency.is_not(None))
+        .group_by(day, ApiRequest.currency),
+        tenant_id=tenant_id, start=start, end=end, provider=None, model=None,
+    )
+    for r in session.execute(charge_stmt).mappings().all():
+        if str(r["day"]) in rows:
+            rows[str(r["day"])]["charges_by_currency"].append(
+                {"currency": r["currency"], "total": _money(r["amount"])}
+            )
+    return [rows[key] for key in sorted(rows)]
+
+
+def recent_requests(session: Session, *, tenant_id: uuid.UUID, limit: int = 10) -> list[dict]:
+    stmt = (
+        select(ApiRequest)
+        .where(ApiRequest.tenant_id == tenant_id)
+        .order_by(ApiRequest.created_at.desc())
+        .limit(limit)
+    )
+    return [
+        {
+            "request_id": r.request_id,
+            "created_at": r.created_at,
+            "model_name": r.served_model or r.model_name or r.requested_model,
+            "provider_name": r.provider_name,
+            "status_code": r.status_code,
+            "stream_status": r.stream_status,
+            "latency_ms": r.latency_ms,
+            "error_type": r.error_type,
+            "developer_charge": r.developer_charge,
+            "currency": r.currency,
+        }
+        for r in session.execute(stmt).scalars().all()
+    ]
+
+
+def tenant_usage_summary(
+    session: Session, *, tenant_id: uuid.UUID, start: datetime, end: datetime
+) -> dict:
+    over = overview(session, tenant_id=tenant_id, start=start, end=end)
+    models = model_breakdown(
+        session, tenant_id=tenant_id, start=start, end=end, provider=None, model=None,
+        limit=10, offset=0,
+    )
+    errors = error_stats(session, tenant_id=tenant_id, start=start, end=end)
+    return {
+        "start": start,
+        "end": end,
+        "total_requests": over["total_requests"],
+        "successful_requests": over["successful_requests"],
+        "failed_requests": over["failed_requests"],
+        "success_rate": over["success_rate"],
+        "input_tokens": over["input_tokens"],
+        "output_tokens": over["output_tokens"],
+        "total_tokens": over["total_tokens"],
+        "average_latency_ms": over["average_latency_ms"],
+        "charges_by_currency": over["developer_charges_by_currency"],
+        "models": [
+            {
+                "model_name": row["group_key"],
+                "requests": row["requests"],
+                "failed_requests": row["failed_requests"],
+                "success_rate": row["success_rate"],
+                "total_tokens": row["total_tokens"],
+                "average_latency_ms": row["average_latency_ms"],
+                "charges_by_currency": row["developer_charges_by_currency"],
+            }
+            for row in models
+        ],
+        "daily": daily_series(session, tenant_id=tenant_id, start=start, end=end),
+        "errors_by_type": errors["by_error_type"][:8],
+        "recent_requests": recent_requests(session, tenant_id=tenant_id),
+    }

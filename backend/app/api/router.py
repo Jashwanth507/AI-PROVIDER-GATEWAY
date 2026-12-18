@@ -15,6 +15,7 @@ from app.api.routes import (
     reconciliation,
     requests,
     responses,
+    usage,
     wallet,
     webhooks,
 )
@@ -40,3 +41,4 @@ api_router.include_router(webhooks.router)
 api_router.include_router(requests.router)
 api_router.include_router(responses.router)
 api_router.include_router(messages.router)
+api_router.include_router(usage.router)

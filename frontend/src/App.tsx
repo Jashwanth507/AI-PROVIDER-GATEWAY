@@ -54,7 +54,7 @@ export default function App() {
           <Route path="models" element={gated(<ModelsPage />)} />
           <Route path="playground" element={gated(<PlaygroundPage />)} />
           <Route path="billing" element={<BillingPage />} />
-          <Route path="usage" element={gated(<UsagePage />)} />
+          <Route path="usage" element={<UsagePage />} />
           <Route path="requests/:requestId" element={gated(<RequestDetailPage />)} />
           <Route path="webhooks" element={<UserWebhooksPage />} />
           <Route path="settings" element={<SettingsPage />} />
