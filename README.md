@@ -26,18 +26,6 @@ dashboards for developers and super admins.
 - **Frontend**: React 18 + TypeScript (Vite) user dashboard, hidden admin portal
   at `/admin`, streaming playground, billing screens, dark/light mode.
 
-## Architecture
-
-![AI Provider Gateway architecture](docs/architecture/architecture.png)
-
-### Database ER diagram
-
-![ER diagram](docs/architecture/er-diagram-handdrawn.png)
-
-More diagram files are in [`docs/architecture/`](docs/architecture/): the
-hand-drawn ER diagram as a PDF, the classic Chen-notation ER diagram (PNG and
-PDF), and the slide-format ER diagram in light and dark versions.
-
 ## Repository layout
 
 ```
