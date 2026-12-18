@@ -1,31 +1,31 @@
 import {
+  Activity,
   AlertCircle,
+  ArrowRight,
   BarChart3,
+  CheckCircle2,
   RefreshCw,
   TrendingDown,
   Wallet as WalletIcon,
   Zap,
 } from "lucide-react";
 import { useMemo } from "react";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
+import { Link } from "react-router-dom";
 
 import { useAuth } from "@/auth/auth-context";
+import { RecentRequestsTable } from "@/components/RecentRequestsTable";
+import { UsageTrendChart } from "@/components/UsageTrendChart";
+import { useApiKeys } from "@/hooks/use-api-keys";
 import { useTransactions } from "@/hooks/use-transactions";
+import { fillDaily, formatCompact, formatPercent, useUsageSummary } from "@/hooks/use-usage";
 import { useWallet } from "@/hooks/use-wallet";
-import { ledgerStats, chartDomain } from "@/lib/ledger";
+import { ledgerStats } from "@/lib/ledger";
 import { formatMoney } from "@/lib/money";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 
 function KpiCard({
   title,
@@ -56,17 +56,26 @@ export function UserDashboardPage() {
   const wallet = useWallet();
   const transactions = useTransactions(100);
 
+  const usage = useUsageSummary(7);
+  const apiKeys = useApiKeys();
+
   const stats = useMemo(
     () => ledgerStats(transactions.data?.data ?? []),
     [transactions.data],
   );
-  const chartData = useMemo(
-    () => stats.daily.map((day) => ({ label: day.label, value: Number(day.micros) / 1e6 })),
-    [stats.daily],
-  );
-  const chartRange = useMemo(() => chartDomain(chartData.map((point) => point.value)), [chartData]);
+  const trend = useMemo(() => fillDaily(usage.data?.daily ?? [], 7), [usage.data]);
   const currency = wallet.data?.currency ?? "INR";
-  const truncated = (transactions.data?.data.length ?? 0) >= 100;
+
+  // Onboarding: hidden once the workspace has made a request.
+  const hasKey = (apiKeys.data ?? []).some((key) => !key.name.startsWith("playground-"));
+  const hasBalance = Number(wallet.data?.available_balance ?? 0) > 0;
+  const hasRequest = (usage.data?.total_requests ?? 0) > 0;
+  const showOnboarding = usage.isSuccess && !hasRequest;
+  const steps = [
+    { title: "Create an API key", body: "For your server or SDK.", to: "/keys", done: hasKey },
+    { title: "Check your wallet", body: "Requests are charged from your balance.", to: "/billing", done: hasBalance },
+    { title: "Run your first request", body: "Try a model in the Playground.", to: "/playground", done: hasRequest },
+  ];
 
   return (
     <div className="space-y-6">
@@ -79,6 +88,41 @@ export function UserDashboardPage() {
         </div>
         <Badge variant="secondary">{user?.tenantName}</Badge>
       </div>
+
+      {showOnboarding && (
+        <Card className="border-brand/30 bg-brand/5">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">Get started</CardTitle>
+            <CardDescription>Three steps to your first request through the gateway.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ol className="grid gap-3 sm:grid-cols-3">
+              {steps.map((step, index) => (
+                <li key={step.title}>
+                  <Link
+                    to={step.to}
+                    className="flex h-full items-start gap-3 rounded-lg border bg-background p-3 transition-colors hover:bg-accent"
+                  >
+                    {step.done ? (
+                      <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-success" aria-label="Done" />
+                    ) : (
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-[11px] font-semibold">
+                        {index + 1}
+                      </span>
+                    )}
+                    <span>
+                      <span className={cn("block text-sm font-medium", step.done && "text-muted-foreground line-through")}>
+                        {step.title}
+                      </span>
+                      <span className="block text-xs text-muted-foreground">{step.body}</span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard title="Wallet balance" icon={WalletIcon} hint={`Available ${wallet.data ? formatMoney(wallet.data.available_balance, currency) : "—"} · Reserved ${wallet.data ? formatMoney(wallet.data.reserved_balance, currency) : "—"}`}>
@@ -121,65 +165,100 @@ export function UserDashboardPage() {
           )}
         </KpiCard>
 
-        <KpiCard title="Account" icon={BarChart3}>
-          <CardTitle className="truncate text-base">{user?.email}</CardTitle>
+        <KpiCard
+          title="Requests (7 days)"
+          icon={Activity}
+          hint={usage.data ? `${formatPercent(usage.data.success_rate)} success · ${formatCompact(usage.data.total_tokens)} tokens` : undefined}
+        >
+          {usage.isPending ? (
+            <Skeleton className="h-8 w-16" />
+          ) : usage.isError ? (
+            <div className="flex items-center gap-2 text-sm text-destructive">
+              <AlertCircle className="h-4 w-4" aria-hidden /> Unavailable
+            </div>
+          ) : (
+            <CardTitle className="text-2xl tabular-nums">{formatCompact(usage.data.total_requests)}</CardTitle>
+          )}
         </KpiCard>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-5">
+        <Card className="lg:col-span-3">
+          <CardHeader className="flex-row items-start justify-between gap-2 space-y-0">
+            <div>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <BarChart3 className="h-4 w-4" aria-hidden /> Requests (last 7 days)
+              </CardTitle>
+              <CardDescription>Successful and failed requests per day (UTC).</CardDescription>
+            </div>
+            <Button asChild variant="ghost" size="sm">
+              <Link to="/usage">
+                Usage <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </Button>
+          </CardHeader>
+          <CardContent>
+            {usage.isPending ? (
+              <Skeleton className="h-56 w-full" />
+            ) : usage.isError ? (
+              <div className="flex flex-col items-start gap-2 text-sm text-destructive">
+                <span className="flex items-center gap-2">
+                  <AlertCircle className="h-4 w-4" aria-hidden /> Could not load usage.
+                </span>
+                <Button variant="outline" size="sm" onClick={() => usage.refetch()}>
+                  <RefreshCw className="h-3 w-3" /> Retry
+                </Button>
+              </div>
+            ) : (
+              <UsageTrendChart data={trend} />
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle className="text-base">Top models</CardTitle>
+            <CardDescription>By requests in the last 7 days.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {usage.isPending ? (
+              <Skeleton className="h-40 w-full" />
+            ) : (usage.data?.models.length ?? 0) === 0 ? (
+              <p className="text-sm text-muted-foreground">No model usage yet.</p>
+            ) : (
+              <ul className="space-y-3">
+                {usage.data?.models.slice(0, 5).map((row) => {
+                  const share = usage.data.total_requests ? row.requests / usage.data.total_requests : 0;
+                  return (
+                    <li key={row.model_name ?? "unknown"} className="space-y-1">
+                      <div className="flex items-center justify-between gap-2 text-sm">
+                        <span className="truncate">{row.model_name ?? "Unknown"}</span>
+                        <span className="shrink-0 tabular-nums text-muted-foreground">{row.requests}</span>
+                      </div>
+                      <div className="h-1.5 rounded-full bg-muted" aria-hidden>
+                        <div className="h-1.5 rounded-full bg-brand" style={{ width: `${Math.round(share * 100)}%` }} />
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <BarChart3 className="h-4 w-4" aria-hidden /> Daily spend (last 7 days)
-          </CardTitle>
-          <CardDescription>
-            From wallet ledger entries{truncated ? " (latest 100 entries only)" : ""}.
-          </CardDescription>
+          <CardTitle className="text-base">Recent requests</CardTitle>
+          <CardDescription>Your latest calls through the gateway.</CardDescription>
         </CardHeader>
         <CardContent>
-          {transactions.isPending ? (
-            <Skeleton className="h-56 w-full" />
-          ) : transactions.isError ? (
-            <div className="flex flex-col items-start gap-2 text-sm text-destructive">
-              <span className="flex items-center gap-2">
-                <AlertCircle className="h-4 w-4" aria-hidden /> Could not load ledger data.
-              </span>
-              <Button variant="outline" size="sm" onClick={() => transactions.refetch()}>
-                <RefreshCw className="h-3 w-3" /> Retry
-              </Button>
-            </div>
+          {usage.isPending ? (
+            <Skeleton className="h-24 w-full" />
+          ) : usage.isError ? (
+            <p className="text-sm text-destructive">Could not load requests.</p>
           ) : (
-            <div className="h-56 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={chartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
-                  <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={12} />
-                  <YAxis
-                    domain={chartRange}
-                    tickLine={false}
-                    axisLine={false}
-                    fontSize={12}
-                    width={48}
-                    tickFormatter={(value: number) =>
-                      value === 0 ? "0" : formatMoney(String(value), currency, { showSymbol: false })
-                    }
-                  />
-                  <Tooltip
-                    cursor={{ fill: "hsl(var(--muted))" }}
-                    formatter={(value) =>
-                      formatMoney(typeof value === "number" ? value.toFixed(6) : String(value), currency)
-                    }
-                    contentStyle={{
-                      background: "hsl(var(--popover))",
-                      border: "1px solid hsl(var(--border))",
-                      borderRadius: 8,
-                      fontSize: 12,
-                      color: "hsl(var(--popover-foreground))",
-                    }}
-                  />
-                  <Bar dataKey="value" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
+            <RecentRequestsTable rows={usage.data.recent_requests.slice(0, 5)} />
           )}
         </CardContent>
       </Card>
@@ -214,7 +293,7 @@ export function UserDashboardPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {transactions.data?.data.slice(0, 8).map((entry) => (
+                  {transactions.data?.data.slice(0, 5).map((entry) => (
                     <tr key={entry.id} className="border-b last:border-0">
                       <td className="py-2 pr-4 capitalize">{entry.transaction_type}</td>
                       <td className="py-2 pr-4 tabular-nums">{formatMoney(entry.amount, currency)}</td>

@@ -1,5 +1,6 @@
-"""Schemas for administrative usage analytics (super-admin only)."""
+"""Schemas for usage analytics: super-admin views and the developer summary."""
 
+from datetime import datetime
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -114,3 +115,56 @@ class ErrorsOut(BaseModel):
     timeout_rate: float | None
     by_error_type: list[ErrorTypeCountOut]
     by_status_code: list[StatusCodeCountOut]
+
+
+# --- Tenant (developer) usage summary: no provider costs or margin ---------
+
+
+
+class TenantModelUsageOut(BaseModel):
+    model_name: str | None
+    requests: int
+    failed_requests: int
+    success_rate: float | None
+    total_tokens: int
+    average_latency_ms: float | None
+    charges_by_currency: list[CurrencyAmountOut]
+
+
+class TenantDailyUsageOut(BaseModel):
+    date: str
+    requests: int
+    failed_requests: int
+    total_tokens: int
+    charges_by_currency: list[CurrencyAmountOut]
+
+
+class TenantRecentRequestOut(BaseModel):
+    request_id: str
+    created_at: datetime
+    model_name: str | None
+    provider_name: str | None
+    status_code: int
+    stream_status: str | None
+    latency_ms: int
+    error_type: str | None
+    developer_charge: MoneyOut | None
+    currency: str | None
+
+
+class TenantUsageSummaryOut(BaseModel):
+    start: datetime
+    end: datetime
+    total_requests: int
+    successful_requests: int
+    failed_requests: int
+    success_rate: float | None
+    input_tokens: int
+    output_tokens: int
+    total_tokens: int
+    average_latency_ms: float | None
+    charges_by_currency: list[CurrencyAmountOut]
+    models: list[TenantModelUsageOut]
+    daily: list[TenantDailyUsageOut]
+    errors_by_type: list[ErrorTypeCountOut]
+    recent_requests: list[TenantRecentRequestOut]
