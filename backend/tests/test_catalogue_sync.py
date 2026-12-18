@@ -271,3 +271,53 @@ async def test_gemini_sync_preserves_activation_and_derives_streaming(
     db_session.refresh(model)
     assert model.is_active is True  # admin activation preserved across syncs
     assert model.supports_streaming is True
+
+
+async def test_top_billing_sync_prices_new_models_from_tb_cost(
+    db_session: Session,
+) -> None:
+    """Models get a first price = TB cost x markup; admin prices are kept."""
+    from decimal import Decimal
+
+    from app.core.config import settings
+    from app.services.pricing import configure_model_price, get_active_price
+
+    def handler(request):
+        return httpx.Response(
+            200,
+            json={
+                "object": "list",
+                "data": [
+                    {"id": "claude-x", "capabilities": ["chat"],
+                     "pricing": {"input_per_million": 100, "output_per_million": "400.5"}},
+                    {"id": "no-pricing", "capabilities": ["chat"]},
+                    {"id": "half-priced", "capabilities": ["chat"],
+                     "pricing": {"input_per_million": 1}},
+                ],
+                "has_more": False,
+            },
+        )
+
+    client = _top_billing_client(handler)
+    try:
+        report = await sync_top_billing_catalogue(db_session, client)
+        claude = db_session.scalar(select(Model).where(Model.model_name == "claude-x"))
+        price = get_active_price(db_session, claude.id)
+        markup = Decimal(str(settings.pricing_markup))
+        assert price.input_price_per_million == Decimal(100) * markup
+        assert price.output_price_per_million == (Decimal("400.5") * markup).quantize(Decimal("0.000001"))
+        assert price.provider_input_cost_per_million == Decimal(100)
+        assert price.currency == "INR"
+        assert claude.provider_metadata["pricing"]["input_per_million"] == 100
+        assert "Priced 1" in (report.message or "")
+        for name in ("no-pricing", "half-priced"):
+            model = db_session.scalar(select(Model).where(Model.model_name == name))
+            assert get_active_price(db_session, model.id) is None
+
+        # An admin-set price survives later syncs.
+        configure_model_price(db_session, model_id=claude.id,
+                              input_price_per_million=Decimal(7), output_price_per_million=Decimal(9))
+        await sync_top_billing_catalogue(db_session, client)
+        assert get_active_price(db_session, claude.id).input_price_per_million == Decimal(7)
+    finally:
+        await client.aclose()

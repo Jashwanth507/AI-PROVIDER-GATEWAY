@@ -9,6 +9,7 @@ import json
 import logging
 import re
 from collections.abc import AsyncIterator
+from typing import Any
 
 import httpx
 from pydantic import ValidationError
@@ -35,6 +36,7 @@ from app.integrations.top_billing.schemas import (
     ModelInfo,
     ModelListResult,
     TokenUsage,
+    TopBillingModel,
     TopBillingModelList,
     TopBillingStreamEvent,
 )
@@ -78,6 +80,11 @@ def _cached_tokens(details: object) -> int | None:
         if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
             return value
     return None
+
+
+def _pricing(item: TopBillingModel) -> dict[str, Any] | None:
+    pricing = (item.model_extra or {}).get("pricing")
+    return pricing if isinstance(pricing, dict) else None
 
 
 class TopBillingClient:
@@ -163,6 +170,7 @@ class TopBillingClient:
                 context_window=item.context_window,
                 max_output_tokens=item.max_output_tokens,
                 owned_by=item.owned_by,
+                pricing=_pricing(item),
             )
             for item in page.data
         )

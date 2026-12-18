@@ -11,7 +11,7 @@ import logging
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -23,6 +23,7 @@ from app.integrations.top_billing.errors import TopBillingError
 from app.models import Model, Provider, ProviderStatus
 from app.providers.errors import ProviderError
 from app.providers.gemini import GeminiProvider
+from app.services import pricing as pricing_service
 
 logger = logging.getLogger(__name__)
 
@@ -143,6 +144,47 @@ def _upsert_model(
     return model, created
 
 
+def _cost(pricing: dict | None, key: str) -> Decimal | None:
+    value = (pricing or {}).get(key)
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        cost = Decimal(str(value))
+    except (InvalidOperation, ValueError):
+        return None
+    return cost if cost.is_finite() and cost >= 0 else None
+
+
+def _price_from_top_billing_cost(
+    session: Session, model: Model, pricing: dict | None
+) -> bool:
+    """Give a Top Billing model its first sell price: TB cost x PRICING_MARKUP.
+
+    Only when Top Billing publishes both per-1M costs and the model has no
+    active price yet, so prices an admin set are never overwritten. The TB
+    cost is kept as the provider cost for margin reporting.
+    """
+    input_cost = _cost(pricing, "input_per_million")
+    output_cost = _cost(pricing, "output_per_million")
+    if input_cost is None or output_cost is None:
+        return False
+    session.flush()
+    if pricing_service.get_active_price(session, model.id) is not None:
+        return False
+    markup = Decimal(str(settings.pricing_markup))
+    quantum = Decimal("0.000001")
+    pricing_service.configure_model_price(
+        session,
+        model_id=model.id,
+        input_price_per_million=(input_cost * markup).quantize(quantum, ROUND_HALF_UP),
+        output_price_per_million=(output_cost * markup).quantize(quantum, ROUND_HALF_UP),
+        currency="INR",
+        provider_input_cost_per_million=input_cost,
+        provider_output_cost_per_million=output_cost,
+    )
+    return True
+
+
 async def sync_top_billing_catalogue(
     session: Session, client: TopBillingClient
 ) -> SyncReport:
@@ -168,7 +210,7 @@ async def sync_top_billing_catalogue(
             message=type(exc).__name__,
         )
 
-    created = updated = 0
+    created = updated = priced = 0
     for item in result.models:
         capabilities = list(item.capabilities)
         _model, was_created = _upsert_model(
@@ -184,23 +226,14 @@ async def sync_top_billing_catalogue(
             provider_metadata=(
                 {
                     **({"owned_by": item.owned_by} if item.owned_by else {}),
-                    **(
-                        {"pricing": pricing}
-                        if (
-                            pricing := (
-                                (getattr(item, "model_extra", None) or {}).get(
-                                    "pricing"
-                                )
-                            )
-                        )
-                        else {}
-                    ),
+                    **({"pricing": item.pricing} if item.pricing else {}),
                 }
                 or None
             ),
         )
         created += int(was_created)
         updated += int(not was_created)
+        priced += int(_price_from_top_billing_cost(session, _model, item.pricing))
 
     # Do not force provider ACTIVE: preserve admin-disabled state across
     # syncs (new providers are created ACTIVE in _get_or_create_provider).
@@ -222,6 +255,11 @@ async def sync_top_billing_catalogue(
         models_seen=len(result.models),
         created=created,
         updated=updated,
+        message=(
+            f"Priced {priced} new model(s) at Top Billing cost x {settings.pricing_markup}"
+            if priced
+            else None
+        ),
         synced_at=now,
     )
 

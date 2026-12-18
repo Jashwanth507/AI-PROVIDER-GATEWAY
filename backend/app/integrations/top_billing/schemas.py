@@ -42,6 +42,9 @@ class ModelInfo:
     context_window: int | None
     max_output_tokens: int | None
     owned_by: str | None
+    # Top Billing's own per-1M-token cost, when the listing includes it
+    # (e.g. {"input_per_million": 12.5, "output_per_million": 50}).
+    pricing: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
