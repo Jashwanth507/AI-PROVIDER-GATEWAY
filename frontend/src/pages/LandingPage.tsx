@@ -1,3 +1,4 @@
+import { useScrollToHash } from "@/hooks/useScrollToHash";
 import {
   ArrowRight,
   BarChart3,
@@ -149,6 +150,7 @@ function CodeWindow() {
 }
 
 export function LandingPage() {
+  useScrollToHash();
   const { status } = useAuth();
   const models = usePublicModels();
   const pricing = usePublicPricing();
