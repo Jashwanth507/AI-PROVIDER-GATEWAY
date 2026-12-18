@@ -1,7 +1,7 @@
 """Developer usage summary: tenant-scoped, no provider costs exposed."""
 
 from datetime import datetime, timedelta, timezone
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from fastapi.testclient import TestClient
 from sqlalchemy import select
@@ -102,13 +102,36 @@ def test_summary_is_scoped_to_the_callers_tenant(client: TestClient, db_session:
     assert len(body["daily"]) == 2
 
 
+def _is_provider_cost(value) -> bool:
+    try:
+        return Decimal(str(value)) == Decimal("0.9")
+    except (InvalidOperation, ValueError):
+        return False
+
+
 def test_summary_never_exposes_provider_costs_or_margin(client: TestClient, db_session: Session) -> None:
     _seed(client, db_session)
     token = login(client, email="a@example.com")
-    text = client.get("/usage/summary", headers=auth_header(token)).text
+    response = client.get("/usage/summary", headers=auth_header(token))
+    text = response.text
     assert "provider_cost" not in text
     assert "margin" not in text
-    assert "0.9" not in text
+
+    # The seeded provider cost (0.9) must not appear as any value. Compare
+    # parsed values, not substrings: timestamps such as "10.967983" contain
+    # the characters "0.9" and made a substring check flaky.
+    def values(node):
+        if isinstance(node, dict):
+            for value in node.values():
+                yield from values(value)
+        elif isinstance(node, list):
+            for item in node:
+                yield from values(item)
+        else:
+            yield node
+
+    leaked = [v for v in values(response.json()) if isinstance(v, (str, int, float)) and _is_provider_cost(v)]
+    assert leaked == []
 
 
 def test_summary_respects_the_days_window(client: TestClient, db_session: Session) -> None:
