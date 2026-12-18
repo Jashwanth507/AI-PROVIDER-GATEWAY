@@ -43,6 +43,8 @@ describe("mapApiError", () => {
     expect(mapped.title).toBe("Server error");
     expect(mapped.action).toBe("retry");
     expect(mapped.requestId).toBe("gw_2");
+    expect(mapped.message).toContain("Reference: gw_2");
+    expect(mapApiError(new ApiError("boom", { status: 500 })).message).not.toContain("Reference");
   });
 
   it("maps network failures (status 0)", () => {

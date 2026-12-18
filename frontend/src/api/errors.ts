@@ -135,7 +135,9 @@ export function mapApiError(error: unknown): MappedError {
       if (error.status >= 500) {
         return {
           title: "Server error",
-          message: "The service had a problem processing the request. Please retry.",
+          message: requestId
+            ? `The service had a problem processing the request. Please retry. Reference: ${requestId}`
+            : "The service had a problem processing the request. Please retry.",
           action: "retry",
           requestId,
         };
