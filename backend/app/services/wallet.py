@@ -24,6 +24,8 @@ from sqlalchemy.orm import Session
 from app.models import (
     ApiRequest,
     Transaction,
+    User,
+    UserRole,
     TransactionStatus,
     TransactionType,
     Wallet,
@@ -196,6 +198,63 @@ def _lock_wallet(session: Session, tenant_id: uuid.UUID) -> Wallet:
     return wallet
 
 
+def is_operator_workspace(session: Session, tenant_id: uuid.UUID) -> bool:
+    """True when a platform super admin belongs to this workspace.
+
+    Super admins cannot be created through public registration, so this is
+    only ever the platform owner's own workspace.
+    """
+    return (
+        session.scalar(
+            select(User.id)
+            .where(User.tenant_id == tenant_id, User.role == UserRole.SUPER_ADMIN)
+            .limit(1)
+        )
+        is not None
+    )
+
+
+def _cover_operator_shortfall(
+    session: Session,
+    wallet: Wallet,
+    *,
+    tenant_id: uuid.UUID,
+    shortfall: Decimal,
+    operation_id: str,
+) -> bool:
+    """Owner test allowance: fund the operator's own workspace on demand.
+
+    The platform owner tests with their upstream (Top Billing) credits, so
+    their site wallet should never block a test request. The top-up is a
+    normal, labelled ledger credit, so usage and reconciliation stay exact.
+    Customer workspaces are never touched.
+    """
+    shortfall = _money(shortfall)
+    if shortfall <= 0 or not is_operator_workspace(session, tenant_id):
+        return False
+    key = f"credit:{operation_id}"
+    if _existing_transaction(session, tenant_id, key) is not None:
+        return False
+    available_before = _available(wallet)
+    wallet.balance = _money(wallet.balance + shortfall)
+    session.add(
+        Transaction(
+            tenant_id=tenant_id,
+            wallet_id=wallet.id,
+            transaction_type=TransactionType.CREDIT,
+            amount=shortfall,
+            balance_before=available_before,
+            balance_after=_money(available_before + shortfall),
+            status=TransactionStatus.COMPLETED,
+            reference_id=operation_id,
+            idempotency_key=key,
+            description="Credit: owner test allowance (paid from upstream provider credits)",
+        )
+    )
+    session.flush()
+    return True
+
+
 def lock_wallet(session: Session, tenant_id: uuid.UUID) -> Wallet:
     """Lock the tenant wallet for a caller-owned transaction.
 
@@ -302,6 +361,14 @@ def reserve(
 
     wallet = _lock_wallet(session, tenant_id)
     available = _available(wallet)
+    if available < amount and _cover_operator_shortfall(
+        session,
+        wallet,
+        tenant_id=tenant_id,
+        shortfall=amount - available,
+        operation_id=f"owner-allowance:{gateway_request_id}",
+    ):
+        available = _available(wallet)
     if available < amount:
         session.rollback()
         raise InsufficientBalance(
@@ -403,6 +470,14 @@ def settle(
 
     reserved = _money(reservation.amount)
     overrun = _money(charge - reserved) if charge > reserved else Decimal("0")
+    if overrun > 0 and _available(wallet) < overrun:
+        _cover_operator_shortfall(
+            session,
+            wallet,
+            tenant_id=tenant_id,
+            shortfall=overrun - _available(wallet),
+            operation_id=f"owner-allowance:settle:{gateway_request_id}",
+        )
     if overrun > 0 and _available(wallet) < overrun:
         if commit:
             session.rollback()
