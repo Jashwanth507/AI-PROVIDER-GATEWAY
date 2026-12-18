@@ -4,6 +4,9 @@ End-to-end hosting instructions: **Render** (backend), **Vercel** (frontend),
 **Supabase** (PostgreSQL), **Upstash** (Redis), plus CORS, Google OAuth and a
 post-deploy smoke test. Nothing here contains secrets.
 
+Current production: website https://ai-provider-gateway-xpru.vercel.app,
+API https://ai-provider-gateway-1.onrender.com (both auto-deploy `main`).
+
 ## 0. Prerequisites
 
 - GitHub repo with this project (Render/Vercel deploy from it).

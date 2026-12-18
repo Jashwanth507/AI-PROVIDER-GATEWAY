@@ -71,4 +71,6 @@ Latest exact counts are kept in the repository docs.
 - No embeddings or end-to-end tool calling.
 - No admin MFA, invoices, or session spend caps.
 - Razorpay checkout needs merchant keys (webhook logic is mock-verified).
-- Hosted deployment, domain and production migration are pending.
+- Hosted on free tiers (Vercel + Render + Supabase); the API sleeps when idle (~50 s cold start) and there is no custom domain yet.
+
+Live site: https://ai-provider-gateway-xpru.vercel.app · API: https://ai-provider-gateway-1.onrender.com/v1 · Swagger: https://ai-provider-gateway-1.onrender.com/docs
