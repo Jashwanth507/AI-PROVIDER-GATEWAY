@@ -25,8 +25,15 @@ export function AdminProvidersPage() {
 
   const onSync = async () => {
     try {
-      const result = await sync.mutateAsync();
-      toast.success("Provider sync finished", { description: JSON.stringify(result).slice(0, 180) });
+      const result = (await sync.mutateAsync()) as {
+        results?: { provider: string; status: string; models_seen?: number; created?: number; message?: string | null }[];
+      };
+      const lines = (result.results ?? []).map((r) =>
+        r.status === "synced"
+          ? `${r.provider}: ${r.models_seen ?? 0} models (${r.created ?? 0} new)${r.message ? ` · ${r.message}` : ""}`
+          : `${r.provider}: ${r.status}${r.message ? ` (${r.message})` : ""}`,
+      );
+      toast.success("Provider sync finished", { description: lines.join("\n") || "No providers to sync." });
     } catch (error) {
       const mapped = mapApiError(error);
       toast.error(mapped.title, { description: mapped.message });
