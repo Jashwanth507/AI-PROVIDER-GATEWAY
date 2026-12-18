@@ -9,7 +9,7 @@ import {
   Wallet,
   Webhook,
 } from "lucide-react";
-import { Outlet } from "react-router-dom";
+import { SafeOutlet } from "@/components/RouteErrorBoundary";
 
 import { SidebarShell, type NavItem } from "@/layouts/SidebarShell";
 
@@ -28,7 +28,7 @@ const items: NavItem[] = [
 export function UserLayout() {
   return (
     <SidebarShell title="Gateway" items={items}>
-      <Outlet />
+      <SafeOutlet />
     </SidebarShell>
   );
 }
