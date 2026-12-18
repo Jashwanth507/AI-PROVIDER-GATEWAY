@@ -14,11 +14,13 @@ import { Skeleton } from "@/components/ui/skeleton";
  *
  * A logged-in user never pastes a key: on first use a short-lived, tenant-scoped
  * "playground-…" key (24h, revocable under API Keys) is created with their JWT
- * and kept in memory only. Its plaintext is shown nowhere.
+ * and kept for this tab only (sessionStorage, cleared on sign-out). Its plaintext
+ * is shown nowhere.
  */
-// One provisioning request at a time for the whole app, so a remount of the
-// gate (route change, auth refresh) can never mint a second key.
-let inFlight: Promise<{ api_key: string }> | null = null;
+// One provisioning request per page load for the whole app: a remount of the
+// gate (route change, auth refresh, cache reset) reuses the same key instead
+// of minting another one. Only a failed request is retried.
+let provisioned: Promise<{ api_key: string }> | null = null;
 
 export function ApiKeyGate({ children }: { children: ReactNode }) {
   const { apiKey, setApiKey } = useApiKey();
@@ -30,10 +32,11 @@ export function ApiKeyGate({ children }: { children: ReactNode }) {
     if (apiKey || provisioning.current) return;
     provisioning.current = true;
     setError(null);
-    inFlight ??= createKey.mutateAsync(temporaryKeyPayload()).finally(() => {
-      inFlight = null;
+    provisioned ??= createKey.mutateAsync(temporaryKeyPayload()).catch((caught: unknown) => {
+      provisioned = null;
+      throw caught;
     });
-    inFlight
+    provisioned
       .then((created) => setApiKey(created.api_key))
       .catch((caught) => {
         const mapped = mapApiError(caught);

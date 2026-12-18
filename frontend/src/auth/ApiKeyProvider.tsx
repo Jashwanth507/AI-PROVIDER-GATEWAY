@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { ApiKeyContext } from "@/auth/api-key-context";
 import { useAuth } from "@/auth/auth-context";
@@ -41,6 +41,11 @@ export function ApiKeyProvider({ children }: { children: ReactNode }) {
     key: readStored(userId),
   }));
   const queryClient = useQueryClient();
+  // Latest signed-in user for callbacks created during an earlier render.
+  const userIdRef = useRef(userId);
+  useEffect(() => {
+    userIdRef.current = userId;
+  }, [userId]);
 
   // Follow the signed-in user: restore their stored key, or forget a
   // previous user's key.
@@ -55,23 +60,24 @@ export function ApiKeyProvider({ children }: { children: ReactNode }) {
   const setApiKey = useCallback(
     (key: string) => {
       const trimmed = key.trim() || null;
-      setState({ userId, key: trimmed });
-      if (trimmed && userId) {
-        sessionStorage.setItem(SESSION_KEY_STORAGE, JSON.stringify({ userId, key: trimmed }));
+      const owner = userIdRef.current;
+      setState({ userId: owner, key: trimmed });
+      if (trimmed && owner) {
+        sessionStorage.setItem(SESSION_KEY_STORAGE, JSON.stringify({ userId: owner, key: trimmed }));
       } else {
         sessionStorage.removeItem(SESSION_KEY_STORAGE);
       }
       // Data fetched under a different key must never be reused.
       queryClient.clear();
     },
-    [queryClient, userId],
+    [queryClient],
   );
 
   const clearApiKey = useCallback(() => {
-    setState({ userId, key: null });
+    setState({ userId: userIdRef.current, key: null });
     sessionStorage.removeItem(SESSION_KEY_STORAGE);
     queryClient.clear();
-  }, [queryClient, userId]);
+  }, [queryClient]);
 
   const apiKey = state.userId === userId ? state.key : null;
   const value = useMemo(
