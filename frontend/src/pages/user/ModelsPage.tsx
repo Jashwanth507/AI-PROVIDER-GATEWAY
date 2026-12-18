@@ -1,5 +1,6 @@
-import { AlertCircle, Boxes, Radio, RefreshCw, Search } from "lucide-react";
+import { AlertCircle, Boxes, Check, Copy, Radio, RefreshCw, Search } from "lucide-react";
 import { useMemo, useState } from "react";
+import { toast } from "sonner";
 
 import { useModels } from "@/hooks/use-models";
 import { formatCount } from "@/lib/money";
@@ -27,6 +28,34 @@ function formatUnitPrice(value: string | null | undefined): string {
   return `₹${trimmed || "0"}`;
 }
 
+function isPriced(model: { input_price?: number | string | null; output_price?: number | string | null }): boolean {
+  return model.input_price != null && model.output_price != null;
+}
+
+function CopyModelId({ id }: { id: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      className="h-7 w-7 shrink-0"
+      aria-label={`Copy model id ${id}`}
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(id);
+          setCopied(true);
+          window.setTimeout(() => setCopied(false), 1500);
+        } catch {
+          toast.error("Could not copy. Select the id and copy it manually.");
+        }
+      }}
+    >
+      {copied ? <Check className="h-3.5 w-3.5" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />}
+    </Button>
+  );
+}
+
 export function ModelsPage() {
   const [search, setSearch] = useState("");
   const [capability, setCapability] = useState("");
@@ -47,12 +76,15 @@ export function ModelsPage() {
 
   const filtered = useMemo(() => {
     const needle = search.trim().toLowerCase();
-    if (!needle) return models.data?.data ?? [];
-    return (models.data?.data ?? []).filter((model) =>
-      [model.display_name, model.model_name, model.public_model_id, model.provider_name]
-        .filter(Boolean)
-        .some((value) => String(value).toLowerCase().includes(needle)),
+    const rows = (models.data?.data ?? []).filter(
+      (model) =>
+        !needle ||
+        [model.display_name, model.model_name, model.public_model_id, model.provider_name]
+          .filter(Boolean)
+          .some((value) => String(value).toLowerCase().includes(needle)),
     );
+    // Models you can call right now first; unpriced ones are rejected by the gateway.
+    return [...rows].sort((a, b) => Number(isPriced(b)) - Number(isPriced(a)));
   }, [models.data, search]);
 
   return (
@@ -143,9 +175,12 @@ export function ModelsPage() {
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <CardTitle className="truncate text-base">{model.display_name}</CardTitle>
-                    <CardDescription className="truncate font-mono text-xs">
-                      {model.public_model_id ?? model.model_name}
-                    </CardDescription>
+                    <div className="flex min-w-0 items-center gap-1">
+                      <CardDescription className="truncate font-mono text-xs">
+                        {model.public_model_id ?? model.model_name}
+                      </CardDescription>
+                      <CopyModelId id={model.public_model_id ?? model.model_name} />
+                    </div>
                   </div>
                   {model.supports_streaming && (
                     <Badge variant="secondary" className="shrink-0 gap-1">
@@ -161,6 +196,7 @@ export function ModelsPage() {
                     <Badge variant="secondary">Powered by Top Billing</Badge>
                   )}
                   {model.provider_is_mock && <Badge variant="warning">mock</Badge>}
+                  {!isPriced(model) && <Badge variant="outline">not available yet</Badge>}
                   {(model.capabilities ?? []).map((value) => (
                     <Badge key={value} variant="secondary">
                       {value}

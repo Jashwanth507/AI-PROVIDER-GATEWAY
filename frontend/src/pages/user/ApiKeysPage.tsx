@@ -14,6 +14,7 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { API_BASE_URL } from "@/api/client";
 import { mapApiError } from "@/api/errors";
 import {
   useApiKeys,
@@ -333,6 +334,17 @@ export function ApiKeysPage() {
             <Button type="button" variant="outline" size="icon" onClick={copyKey} aria-label="Copy API key">
               {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
             </Button>
+          </div>
+          <div className="space-y-1.5">
+            <p className="text-xs font-medium text-muted-foreground">Quick start</p>
+            <pre
+              data-testid="key-quickstart"
+              className="overflow-x-auto rounded-md border bg-muted/40 p-3 font-mono text-[11px] leading-relaxed"
+            >{`export GATEWAY_API_KEY="<paste the key above>"
+curl ${API_BASE_URL || window.location.origin}/v1/chat/completions \\
+  -H "Authorization: Bearer $GATEWAY_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"model": "<model id from the Models page>", "messages": [{"role": "user", "content": "Hello"}]}'`}</pre>
           </div>
           <DialogFooter>
             <Button onClick={() => setCreated(null)}>Done</Button>
